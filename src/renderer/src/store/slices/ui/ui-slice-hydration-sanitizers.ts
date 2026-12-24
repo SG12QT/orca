@@ -137,8 +137,8 @@ export function sanitizeHydratedActiveView(
   if (!isTopLevelView(value)) {
     return 'terminal'
   }
-  // Why: a paired web client reads the desktop's last view, but plugins run only in the desktop app.
-  if (value === 'plugins' && webClient) {
+  // A paired web client can inherit the last desktop-only view.
+  if ((value === 'plugins' || value === 'resourceCenter') && webClient) {
     return 'terminal'
   }
   return value

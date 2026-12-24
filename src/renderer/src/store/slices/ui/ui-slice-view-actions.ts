@@ -98,6 +98,30 @@ export function createUiViewActions(set: UISliceSet, get: UISliceGet): Partial<U
       set((state) => ({
         activeView: state.previousViewBeforeSpace
       })),
+    previousViewBeforeResourceCenter: 'terminal',
+    resourceCenterRequest: null,
+    openResourceCenterPage: (graph) => {
+      if (!isMainWindow()) {
+        routeAppViewToMainWindow({ view: graph ? 'resourceGraph' : 'resourceCenter' })
+        return
+      }
+      if (get().activeView !== 'resourceCenter') {
+        get().recordViewVisit('resourceCenter')
+      }
+      set((state) => ({
+        activeView: 'resourceCenter',
+        resourceCenterRequest: graph === undefined ? state.resourceCenterRequest : { graph },
+        previousViewBeforeResourceCenter:
+          state.activeView === 'resourceCenter'
+            ? state.previousViewBeforeResourceCenter
+            : state.activeView
+      }))
+    },
+    closeResourceCenterPage: () =>
+      set((state) => ({
+        activeView: state.previousViewBeforeResourceCenter,
+        worktreeNavHistoryIndex: rewindHistoryIndexPastView(state, 'resourceCenter')
+      })),
     openSkillsPage: () => {
       if (!get().settings?.skillsPageAvailable) {
         return

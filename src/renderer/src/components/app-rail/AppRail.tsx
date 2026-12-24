@@ -70,7 +70,7 @@ export function AppRail({
   const railListState = useAppStore(selectRailListState)
   const { workspacesActive, activityActive, listShowsWorkspaces, activityInbox } =
     decodeRailListState(railListState)
-  const settingsActive = useAppStoreKey('activeView', (activeView) => activeView === 'settings')
+  const activeView = useAppStoreKey('activeView')
   const skillsPageAvailable = useAppStoreKey(
     'settings',
     (settings) => settings?.skillsPageAvailable === true
@@ -162,9 +162,11 @@ export function AppRail({
         ? railDestinations.includes(shownCurrentDestination)
           ? shownCurrentDestination
           : 'more'
-        : settingsActive
-          ? 'account'
-          : null
+        : activeView === 'resourceCenter'
+          ? activeView
+          : activeView === 'settings'
+            ? 'account'
+            : null
   const [lastFocusedItem, setLastFocusedItem] = useState<AppRailItemId | null>(null)
   const tabStopItem =
     lastFocusedItem && renderedItems.includes(lastFocusedItem)
@@ -336,7 +338,7 @@ export function AppRail({
     // The list and the Settings nav share the rail's color, so only they need its divider.
     <AppRailFrame
       autoHide={autoHide}
-      divider={listVisible || settingsActive}
+      divider={listVisible || activeView === 'settings'}
       label={navigationLabel}
       style={style}
     >
@@ -426,7 +428,7 @@ export function AppRail({
           <AppRailAccountMenu
             help={help}
             milestones={milestones}
-            settingsActive={settingsActive}
+            settingsActive={activeView === 'settings'}
             onOpenSettings={openSettings}
             tabStop={tabStopItem === 'account'}
           />

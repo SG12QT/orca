@@ -1,0 +1,116 @@
+import { useEffect, useRef, useState } from 'react'
+import { HUB_PARTITION, resourceHubUrl } from '../../../../shared/bots/resource-hub'
+import { Button } from '@/components/ui/button'
+import { RailPage } from '@/components/rail-page/RailPage'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { useTranslate } from '@/i18n/use-translate'
+import { callBotRpc } from '@/lib/bot-hosts'
+
+export default function ResourceHubPage() {
+  const request = useAppStoreKey('resourceCenterRequest')
+  const t = useTranslate()
+  const [phase, setPhase] = useState<'starting' | 'loading' | 'ready' | 'failed'>('starting')
+  const view = useRef<Electron.WebviewTag | null>(null)
+  useEffect(() => {
+    if (phase !== 'starting') {
+      return
+    }
+    let live = true
+    void callBotRpc({ hostId: 'local' }, 'bots.project.resources', { action: 'library' })
+      .then(() => {
+        if (live) {
+          setPhase('loading')
+        }
+      })
+      .catch(() => {
+        if (live) {
+          setPhase('failed')
+        }
+      })
+    return () => {
+      live = false
+    }
+  }, [phase])
+  const mount = phase === 'loading' || phase === 'ready'
+  useEffect(() => {
+    const guest = view.current
+    if (!mount || !guest) {
+      return
+    }
+    const failed = () => setPhase('failed')
+    const timer = guest.src ? undefined : window.setTimeout(failed, 35_000)
+    const ready = () => {
+      window.clearTimeout(timer)
+      setPhase('ready')
+    }
+    const error = (event: Electron.DidFailLoadEvent) => {
+      if (event.isMainFrame && event.errorCode !== -3) {
+        failed()
+      }
+    }
+    guest.addEventListener('did-finish-load', ready)
+    guest.addEventListener('did-fail-load', error)
+    guest.addEventListener('render-process-gone', failed)
+    const url = resourceHubUrl(request?.graph ?? false)
+    if (!guest.src) {
+      guest.src = url
+    } else if (guest.getURL().split('?')[0] !== url.split('?')[0]) {
+      void guest.loadURL(url).catch(() => {
+        // A cancelled navigation must leave the existing editor intact.
+        if (guest.isConnected && !guest.getURL()) {
+          failed()
+        }
+      })
+    }
+    return () => {
+      window.clearTimeout(timer)
+      guest.removeEventListener('did-finish-load', ready)
+      guest.removeEventListener('did-fail-load', error)
+      guest.removeEventListener('render-process-gone', failed)
+    }
+  }, [mount, request])
+  const title = t('projectTeam.library', 'Resource center')
+  return (
+    <RailPage
+      as="main"
+      data-resource-hub=""
+      aria-label={title}
+      data-rail-page-focus-target=""
+      tabIndex={-1}
+      className="outline-none"
+    >
+      <div className="relative min-h-0 flex-1">
+        {mount && (
+          <webview
+            ref={view}
+            partition={HUB_PARTITION}
+            title={title}
+            className="flex h-full w-full"
+          />
+        )}
+        {phase !== 'ready' && (
+          <div
+            className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-popover text-sm text-muted-foreground"
+            role="status"
+          >
+            {phase === 'failed' ? (
+              <>
+                <span>
+                  {t(
+                    'projectTeam.loadingFailed',
+                    'Could not open the local resource center. Check All-in-One and retry.'
+                  )}
+                </span>
+                <Button size="sm" variant="outline" onClick={() => setPhase('starting')}>
+                  {t('projectTeam.reload', 'Refresh')}
+                </Button>
+              </>
+            ) : (
+              t('projectTeam.startup', 'Opening resource center…')
+            )}
+          </div>
+        )}
+      </div>
+    </RailPage>
+  )
+}

@@ -1,4 +1,5 @@
 import type { OpenInMainWindowRequest } from '../../../../shared/window-ownership/main-window-view-request'
+import { openResourceCenter } from '@/components/app-rail/open-resource-center'
 import { openBotAutomation, openBotAutomations } from '@/components/bots/bot-automation-open'
 import { isSettingsNavigationTarget } from '@/components/settings/navigation/settings-navigation-types'
 import { isMainWindow } from '@/lib/workspace/ownership/window-ownership-client'
@@ -39,6 +40,10 @@ function applyMainWindowViewRequest(
       return
     case 'skills':
       openSkillsAfterSettings(unsubs, appStoreActions.openSkillsPage)
+      return
+    case 'resourceCenter':
+    case 'resourceGraph':
+      openResourceCenter(request.view === 'resourceGraph')
       return
     case 'artifacts':
       store.openArtifactsPage()

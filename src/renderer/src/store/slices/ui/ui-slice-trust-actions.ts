@@ -209,6 +209,7 @@ export function createUiTrustActions(set: UISliceSet, get: UISliceGet): Partial<
                   previousViewBeforeSpace: s.previousViewBeforeSpace,
                   previousViewBeforeMobile: s.previousViewBeforeMobile,
                   previousViewBeforeSkills: s.previousViewBeforeSkills,
+                  previousViewBeforeResourceCenter: s.previousViewBeforeResourceCenter,
                   previousViewBeforePlugins: s.previousViewBeforePlugins,
                   previousViewBeforeArtifacts: s.previousViewBeforeArtifacts,
                   taskPageData: s.taskPageData,

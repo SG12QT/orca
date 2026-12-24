@@ -144,6 +144,7 @@ export type UiViewHistory =
   | 'automations'
   | 'space'
   | 'skills'
+  | 'resourceCenter'
   | 'plugins'
   | 'artifacts'
   | 'mobile'
@@ -192,6 +193,10 @@ export type UISliceCore = {
   previousViewBeforeActivity: Exclude<UiViewHistory, 'activity'>
   previousViewBeforeAutomations: Exclude<UiViewHistory, 'automations'>
   previousViewBeforeSpace: Exclude<UiViewHistory, 'space'>
+  previousViewBeforeResourceCenter: Exclude<UiViewHistory, 'resourceCenter'>
+  resourceCenterRequest: { graph: boolean } | null
+  openResourceCenterPage: (graph?: boolean) => void
+  closeResourceCenterPage: () => void
   previousViewBeforeSkills: Exclude<UiViewHistory, 'skills'>
   previousViewBeforeMobile: Exclude<UiViewHistory, 'mobile'>
   previousViewBeforePlugins: Exclude<UiViewHistory, 'plugins'>

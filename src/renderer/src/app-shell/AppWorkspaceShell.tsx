@@ -42,6 +42,7 @@ const TaskPage = lazy(() => import('../components/task-page/TaskPage'))
 const AutomationsPage = lazy(() => import('../components/automations/AutomationsPage'))
 const ActivityPrototypePage = lazy(() => import('../components/activity/ActivityPrototypePage'))
 const Settings = lazy(() => import('../components/settings/Settings'))
+const ResourceHubPage = lazy(() => import('../components/bots/ResourceHubPage'))
 const SkillsPage = lazy(() => import('../components/skills/SkillsPage'))
 const ArtifactsPage = lazy(() => import('../components/artifacts/ArtifactsPage'))
 const WorkspaceSpacePage = lazy(() => import('../components/workspace-space/WorkspaceSpacePage'))
@@ -102,6 +103,28 @@ function PendingCreationSurface(props: {
   return opensChat ? <PendingNativeChatCreation {...props} /> : <WorktreeCreationPanel {...props} />
 }
 
+// Keep the local editor and its unsaved draft alive across rail and history navigation.
+function ResourcePageHost({ active }: { active: boolean }) {
+  const [visited, setVisited] = useState(active)
+  useEffect(() => {
+    if (active) {
+      setVisited(true)
+    }
+  }, [active])
+  if (!active && !visited) {
+    return null
+  }
+  return (
+    <div
+      className={active ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}
+      inert={!active}
+      aria-hidden={!active}
+    >
+      <ResourceHubPage />
+    </div>
+  )
+}
+
 function SkillsPageRoute(): React.JSX.Element | null {
   const available = useAppStoreKey('settings', (settings) => settings?.skillsPageAvailable)
   // A paired browser can change hosts while the page is open or in navigation history.
@@ -118,6 +141,7 @@ function ActivePage({ layout }: { layout: AppChromeLayout }): React.JSX.Element 
   return (
     <>
       {activeView === 'settings' ? <Settings /> : null}
+      <ResourcePageHost active={activeView === 'resourceCenter'} />
       {activeView === 'skills' ? <SkillsPageRoute /> : null}
       {activeView === 'artifacts' ? <ArtifactsPage /> : null}
       {activeView === 'tasks' ? <TaskPage /> : null}

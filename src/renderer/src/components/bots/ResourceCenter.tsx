@@ -19,7 +19,7 @@ import type {
   ResourceReference
 } from '../../../../shared/bots/project-resources'
 import { botErrorText } from './bot-presentation'
-import ResourceHubDialog from './ResourceHubDialog'
+import { openResourceCenter } from '@/components/app-rail/open-resource-center'
 import type { TeamTarget } from './ProjectTeamMenu'
 
 const rpc = 'bots.project.resources'
@@ -28,11 +28,13 @@ export default function ResourceCenter({
   target,
   initialId = '',
   initialBindings,
+  onOpenPage,
   onClose
 }: {
   target: TeamTarget
   initialId?: string
   initialBindings?: ProjectBindings
+  onOpenPage: () => void
   onClose: () => void
 }) {
   const t = useTranslate()
@@ -180,20 +182,9 @@ export default function ResourceCenter({
   }
   const changed =
     pinned && online && (pinned.updated !== current.updated || pinned.version !== current.version)
-  const [hub, open] = useState<boolean>()
-  if (hub !== undefined) {
-    return (
-      <ResourceHubDialog
-        graph={hub}
-        onClose={() => {
-          open(undefined)
-          setLoading(true)
-          reset()
-          show(undefined)
-          refresh((n) => n + 1)
-        }}
-      />
-    )
+  function open(graph: boolean) {
+    onOpenPage()
+    openResourceCenter(graph)
   }
   return (
     <Dialog

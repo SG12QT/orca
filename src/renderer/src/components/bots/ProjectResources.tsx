@@ -152,6 +152,7 @@ export default function ProjectResources({
         target={target}
         initialId={catalog}
         initialBindings={data}
+        onOpenPage={onClose}
         onClose={() => {
           setData(undefined)
           browse(undefined)
