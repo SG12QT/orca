@@ -8,6 +8,7 @@ import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-sc
 import type { ConversationBots } from '../external-conversations/external-conversation-bots'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { runtimeBotChats, startBotSession } from './bot-chat-session'
+import { projectBotLaunch } from './project-bot-parent'
 import { botEffectiveLaunchOptions } from './bot-start-options'
 import { handleBotItemAskPress, runtimeBotItemAskPress } from './bot-item-ask-press'
 import type { BotController } from './bot-controller'
@@ -87,7 +88,11 @@ export function runtimeBotConversations(runtime: OrcaRuntimeService): Conversati
     sessionProvider: (sessionId) =>
       getStructuredAgentSessionHost()?.deps.store.getConversation(sessionId)?.provider,
     botWork: runtime.botWork,
-    launchOptions: (bot) => botEffectiveLaunchOptions(runtime.requireStore().getSettings(), bot),
+    launchOptions: (bot) =>
+      botEffectiveLaunchOptions(
+        runtime.requireStore().getSettings(),
+        projectBotLaunch(bot, () => runtime.bots.list())
+      ),
     pressItemAsk: (input) => handleBotItemAskPress(runtimeBotItemAskPress(runtime), input)
   })
 }

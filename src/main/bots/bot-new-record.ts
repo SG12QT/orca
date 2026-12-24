@@ -29,6 +29,7 @@ export function newBotRecord(
     avatar: input.avatar === undefined ? randomMascotAvatar(null) : input.avatar,
     ...(input.avatarColor ? { avatarColor: input.avatarColor } : {}),
     ...(input.avatarOutfit ? { avatarOutfit: input.avatarOutfit } : {}),
+    ...(input.teamParentId ? { teamParentId: input.teamParentId } : {}),
     ...(input.teamWorkspaceId
       ? { teamRepoId: getRepoIdFromWorktreeId(input.teamWorkspaceId) }
       : {}),

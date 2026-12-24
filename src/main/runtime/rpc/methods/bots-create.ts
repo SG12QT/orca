@@ -26,6 +26,24 @@ export const BOT_CREATE_METHOD = defineMethod({
       context,
       'A bot can’t create a bot. Propose one with `orca bot create --offer`; your owner creates it from the card.'
     )
+    if (params.teamParentId) {
+      const parent = runtime.bots.list().find((bot) => bot.id === params.teamParentId)
+      if (
+        !params.teamWorkspaceId ||
+        !parent ||
+        parent.teamRepoId ||
+        parent.projectId ||
+        parent.hostId !== 'local' ||
+        parent.agent !== params.agent ||
+        params.permissionMode ||
+        !['codex', 'antigravity', 'opencode'].includes(parent.agent)
+      ) {
+        throw new InvalidArgumentError('请选择本机相同类型的全局 Bot')
+      }
+      params.avatar = parent.avatar
+      params.avatarColor = parent.avatarColor ?? undefined
+      params.avatarOutfit = parent.avatarOutfit ?? undefined
+    }
     if (params.teamWorkspaceId) {
       if (
         !forGroup ||

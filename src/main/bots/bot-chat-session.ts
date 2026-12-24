@@ -42,7 +42,7 @@ import {
 } from './bot-chat-replacement'
 export { botOnAgent, botWorkspaceSelector, closeBotSession } from './bot-chat-replacement'
 import type { QueuedCarryHost } from './bot-chat-queued-carry'
-import { botStartOptions } from './bot-start-options'
+import { projectStartOptions } from './project-bot-parent'
 import { BotSessionRefusedError } from './bot-session-refused-error'
 import {
   showBotSessionTab,
@@ -263,8 +263,7 @@ export async function startBotSession(
     ? newChatPermissionMode(bot.agent, 'ask')
     : bot.permissionMode && newChatPermissionMode(bot.agent, bot.permissionMode)
   // A model the agent no longer lists still goes through: the agent's own failure names it, as for any chat.
-  const settings = () => runtime.requireStore().getSettings()
-  const saved = botStartOptions(settings, bot, input.background === true)
+  const saved = projectStartOptions(runtime, bot, input.background === true)
   const launch = supportedStructuredSeedOptions(bot.agent, saved)
   const dropped = Object.keys(saved).filter((key) => !(key in launch))
   if (dropped.length) {
