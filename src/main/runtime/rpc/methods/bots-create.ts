@@ -16,7 +16,7 @@ export const BOT_CREATE_METHOD = defineMethod({
   share: 'not-shared',
   params: BotCreate,
   handler: async (
-    { handOff, takingOver, fromOffer, fromShare, fromTemplate, ...params },
+    { handOff, takingOver, forGroup, fromOffer, fromShare, fromTemplate, ...params },
     context
   ) => {
     const { runtime } = context
@@ -60,7 +60,7 @@ export const BOT_CREATE_METHOD = defineMethod({
       runtime.notifyMcpServersChanged?.()
     }
     // Made in Hand to bot: its first turn is the hand-over, once the workspace is under its home.
-    if (takingOver) {
+    if (takingOver || forGroup) {
       return { bot }
     }
     // The bot speaks first: its first-run rules turn this into a greeting. Made for workspaces, it then

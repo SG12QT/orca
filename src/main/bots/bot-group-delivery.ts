@@ -22,6 +22,7 @@ import type { BotGroupRuntime } from './bot-group-runtime'
 import { settleDeadGroupMailTurns } from './bot-group-dead-mail-turns'
 import { reserveGroupTurns } from './bot-group-turn-reservation'
 import { assertTurnActive, recordTurnError } from './bot-group-stopped-turn'
+import { resolveTeamWorkspace } from './bot-group-workspace'
 import { botGroupTurnBody } from './bot-group-turn-body'
 import { botSessionCliCommand } from './bot-session-cli-command'
 import { botGroupRoomTitle } from './bot-group-member-chat-names'
@@ -169,13 +170,26 @@ export async function deliverTurn(
     const original =
       (message.mentioned && message.rootRequestId && groups.store.message(message.rootRequestId)) ||
       message
+    const room = groups.store.get(message.groupId)
+    const teamNames = room.teamWorkspace
+      ? requireGroupBots(
+          groups,
+          room.members.map(({ botId }) => botId)
+        ).map(({ name }) => name)
+      : undefined
+    if (room.teamWorkspace) {
+      await resolveTeamWorkspace(groups, room.teamWorkspace.id, room.teamWorkspace)
+      beforeRun()
+    }
     const body = message.command
       ? structuredAgentSessionCompactBody(message.command.instructions)
       : botGroupTurnBody({
           message,
           original,
           botName: turn.botName,
-          roomName: botGroupRoomTitle(groups.store.get(message.groupId), message.threadId),
+          roomName: botGroupRoomTitle(room, message.threadId),
+          teamWorkspace: room.teamWorkspace,
+          teamNames,
           context,
           run,
           cliCommand: botSessionCliCommand(turn.sessionId)

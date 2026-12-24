@@ -31215,6 +31215,23 @@
       "stillStarting": "The WSL host on {{machine}} is still starting. Try again in a moment."
     }
   },
+  "projectTeam": {
+    "loading": "Loading members and discussions…",
+    "menu": "Agent Team discussion…",
+    "upgrade": "Update Orca on the workspace host before creating a project discussion.",
+    "title": "Project Agent Team",
+    "description": "Members start in this workspace. All reply by default. Use @ to ask one member.",
+    "workspace": "Discussion workspace",
+    "root": "Project root",
+    "gone": "Workspace unavailable",
+    "open": "Open {{name}}",
+    "name": "New discussion name",
+    "newMember": "Create a new bot",
+    "model": "OpenCode model ID (optional)",
+    "note": "Select at least two. New bots stay in Bots. This room asks members to discuss without editing and starts them in Ask mode.",
+    "disabled": "Enable Bots in settings to create a discussion.",
+    "create": "Create discussion"
+  },
   "bots": {
     "sharedAgents": {
       "ownerOffline": "{{ownerName}}’s computer is offline",

@@ -1,3 +1,4 @@
+import { ProjectTeamProvider } from '@/components/bots/ProjectTeamMenu'
 import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { hasMultipleVisibleProjects } from '../../../../../../shared/project/catalog/hidden-projects'
 import { getProjectGroupingSettings } from '../../../../../../shared/project/grouping/project-grouping-settings'
@@ -274,7 +275,7 @@ const WorktreeList = React.memo(function WorktreeList({
     )
   }
 
-  return (
+  const listContent = (
     <ProjectOrderPreview value={preview}>
       {projectsCollapseTarget && projectCollapseKeys.length > 0
         ? createPortal(
@@ -393,6 +394,7 @@ const WorktreeList = React.memo(function WorktreeList({
       />
     </ProjectOrderPreview>
   )
+  return <ProjectTeamProvider>{listContent}</ProjectTeamProvider>
 })
 
 export default WorktreeList

@@ -74,7 +74,10 @@ export function BotGroupMembersDialog({
   const listedBots = availableBots ?? allListedBots
   // A room on this computer can also hold bots on paired computers; a paired server's room holds
   // only that server's bots. A paired web window's bots all live on its one server.
-  const canMix = !isPairedWebClientWindow() && (!group || group.hostId === LOCAL_EXECUTION_HOST_ID)
+  const canMix =
+    !group?.teamWorkspace &&
+    !isPairedWebClientWindow() &&
+    (!group || group.hostId === LOCAL_EXECUTION_HOST_ID)
   // In a room here, a remote member whose computer isn't listed now still shows, so it can be
   // removed. Elsewhere (another computer's room, a paired web window) the remote roster isn't shown.
   const allBots = useMemo(

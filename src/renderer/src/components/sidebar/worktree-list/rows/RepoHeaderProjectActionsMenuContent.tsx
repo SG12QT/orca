@@ -1,4 +1,5 @@
 import React from 'react'
+import { ProjectTeamMenuItem } from '@/components/bots/ProjectTeamMenu'
 import {
   CircleX,
   Eye,
@@ -97,6 +98,7 @@ export function RepoHeaderProjectActionsMenuContent({
       onClick={stopRepoHeaderMenuEvent}
       onKeyDown={stopRepoHeaderMenuEvent}
     >
+      <ProjectTeamMenuItem repo={repo} />
       <DropdownMenuItem onSelect={() => actions.onOpenRepoSettings(repo.id)}>
         <SlidersHorizontal className="size-3.5" />
         {t('auto.components.sidebar.WorktreeList.2cdffbc728', 'Project Settings')}

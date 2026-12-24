@@ -11,6 +11,7 @@ export type BotSessionStart = {
 } & (
   | {
       background: true
+      teamWorkspaceId?: string
       /** Whom the conversation acts for, recorded before it starts; unrecorded, its first message says. */
       actsFor?: BotConversationActsFor
     }

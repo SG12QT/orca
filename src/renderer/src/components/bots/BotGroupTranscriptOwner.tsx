@@ -1,4 +1,5 @@
 import { useMemo, type ReactNode } from 'react'
+import type { BotGroup } from '../../../../shared/bots/bot-group'
 import { useAppStore } from '@/store'
 import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-record-fields'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
@@ -25,7 +26,7 @@ type FileOwner = { id: string; folderWorkspaceId: string }
  *  the room's host. Paths resolve in the writer's folder; every open lands in the room's home, beside the chat. */
 export function useBotGroupFileContexts(
   bots: readonly FileOwner[],
-  room: (FileOwner & BotOnHost) | undefined,
+  room: (FileOwner & BotOnHost & Pick<BotGroup, 'teamWorkspace'>) | undefined,
   tabId: string
 ) {
   const folders = useAppStore(selectFolderWorkspaces)
@@ -34,6 +35,32 @@ export function useBotGroupFileContexts(
     const result = new Map<string, GroupFileContext>()
     const hostId = room?.hostId
     const target = room ? botTarget(room) : null
+    // A team's relative links belong to the shared checkout, never a member's private home.
+    if (room?.teamWorkspace && target) {
+      const { id: worktreeId, path: worktreePath } = room.teamWorkspace
+      const runtimeEnvironmentId = runtimeTargetEnvironmentId(target)
+      const context: GroupFileContext = {
+        fileLinkContext: { worktreeId, worktreePath, runtimeEnvironmentId, sourceTabId: tabId },
+        runtimeContext: {
+          target,
+          worktreeId,
+          worktreePath,
+          ...(hostId === LOCAL_EXECUTION_HOST_ID ? { expectedExecutionHostId: hostId } : {})
+        },
+        existence: createNativeChatFileLinkExistence({
+          cwd: worktreePath,
+          worktreeId,
+          worktreePath,
+          runtimeEnvironmentId,
+          connectionId: null
+        })
+      }
+      result.set(room.id, context)
+      for (const bot of bots) {
+        result.set(bot.id, context)
+      }
+      return result
+    }
     const hostFolders = new Map(
       folders
         .filter((folder) => !folder.connectionId && getRepoExecutionHostId(folder) === hostId)

@@ -20,6 +20,7 @@ import type { BotGroupRuntime } from './bot-group-runtime'
 import * as remote from './bot-group-remote'
 import { closeMemberChat } from './bot-mail-chat'
 import { publishMembershipRevocation } from './bot-group-membership-revocation'
+import { resolveTeamWorkspace } from './bot-group-workspace'
 import { removeBotGroupHome } from './bot-home-workspace'
 
 /** The bots behind these ids, refusing duplicates and bots this host cannot run in a room. */
@@ -45,9 +46,15 @@ export async function createBotGroup(
   input: z.infer<typeof BotGroupCreate>
 ): Promise<BotGroup> {
   const bots = requireGroupBots(groups, input.botIds)
+  if (input.teamWorkspaceId && (input.remoteBots?.length || bots.length < 2)) {
+    throw new Error('Select at least two bots on the workspace host.')
+  }
+  const teamWorkspace = input.teamWorkspaceId
+    ? await resolveTeamWorkspace(groups, input.teamWorkspaceId)
+    : undefined
   const remoteMembers = await remote.resolveNewGroupRemoteMembers(groups, bots, input)
   const id = randomUUID()
-  const members = await startMembers(groups, bots)
+  const members = await startMembers(groups, bots, teamWorkspace)
   let home: Awaited<ReturnType<typeof groups.runtime.bots.createGroupHome>> | null = null
   try {
     home = await groups.runtime.bots.createGroupHome(input.name, bots[0].agent)
@@ -59,7 +66,8 @@ export async function createBotGroup(
       ...home,
       members,
       ...(remoteMembers.length > 0 ? { remoteMembers } : {}),
-      replyMode: { kind: 'bot', botId: bots[0].id },
+      ...(teamWorkspace ? { teamWorkspace } : {}),
+      replyMode: teamWorkspace ? { kind: 'all' } : { kind: 'bot', botId: bots[0].id },
       createdAt: Date.now()
     }
     groups.store.put(group)
@@ -85,6 +93,9 @@ export async function updateBotGroup(
     if (previous.revision !== input.revision) {
       throw new BotFailureError('groupChanged')
     }
+    if (previous.teamWorkspace && input.remoteBots?.length) {
+      throw new Error('Team members must run on the workspace host.')
+    }
     const botIds = input.botIds ?? previous.members.map(({ botId }) => botId)
     const bots = requireGroupBots(groups, botIds)
     const remoteMembers = remote.resolveRemoteMembers(groups, bots, input, previous, computers)
@@ -95,8 +106,11 @@ export async function updateBotGroup(
     const joining: BotGroupMember[][] = []
     try {
       if (joiningBots.length > 0) {
+        if (previous.teamWorkspace) {
+          await resolveTeamWorkspace(groups, previous.teamWorkspace.id, previous.teamWorkspace)
+        }
         for (const _room of botGroupRoomMembers(previous)) {
-          joining.push(await startMembers(groups, joiningBots))
+          joining.push(await startMembers(groups, joiningBots, previous.teamWorkspace))
         }
       }
       const roster = (room: readonly BotGroupMember[], fresh: readonly BotGroupMember[]) =>
@@ -171,7 +185,10 @@ export function createBotGroupThread(
       groups,
       previous.members.map((member) => member.botId)
     )
-    const members = await startMembers(groups, bots)
+    if (previous.teamWorkspace) {
+      await resolveTeamWorkspace(groups, previous.teamWorkspace.id, previous.teamWorkspace)
+    }
+    const members = await startMembers(groups, bots, previous.teamWorkspace)
     const threadId = `bot-group-thread-${randomUUID()}`
     const group: BotGroup = {
       ...previous,
@@ -296,14 +313,16 @@ function withFormerSessions(previous: BotGroup, next: BotGroup): BotGroup {
 /** One background native session per bot; if any fails to start, the others close. */
 async function startMembers(
   groups: BotGroupRuntime,
-  bots: readonly Bot[]
+  bots: readonly Bot[],
+  workspace?: BotGroup['teamWorkspace']
 ): Promise<BotGroupMember[]> {
   const started = await Promise.allSettled(
     bots.map(async (bot) => ({
       botId: bot.id,
       sessionId: await startBotSession(groups.runtime, bot, {
         sessionId: `bot-group-member-${randomUUID()}`,
-        background: true
+        background: true,
+        ...(workspace ? { teamWorkspaceId: workspace.id } : {})
       })
     }))
   )
@@ -314,7 +333,9 @@ async function startMembers(
     throw failed.reason
   }
   // Not awaited: the save waits on the bot controller, whose delete waits on this group's queue.
-  void followNewBotGroupSeats(groups.runtime, bots, members)
+  if (!workspace) {
+    void followNewBotGroupSeats(groups.runtime, bots, members)
+  }
   return members
 }
 

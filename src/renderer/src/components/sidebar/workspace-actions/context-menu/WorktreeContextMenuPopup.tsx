@@ -7,6 +7,7 @@ import {
 import { DropdownMenuPointAnchor } from '@/components/ui/dropdown-menu-point-anchor'
 import { Bell, BellOff, Pencil, Pin, PinOff, Unlink } from 'lucide-react'
 import { cn } from '@/lib/class-names'
+import { ProjectTeamMenuItem } from '@/components/bots/ProjectTeamMenu'
 import { WorktreeRowOpenInSubMenu } from '../open/WorktreeRowOpenInSubMenu'
 import { WorktreeDeveloperMenu } from '../open/WorktreeDeveloperMenu'
 import { WorkspaceSleepMenuItems } from '../sleep/WorkspaceSleepMenuItems'
@@ -160,6 +161,9 @@ export function WorktreeContextMenuPopup({
                 <DropdownMenuLabel>
                   {t('auto.components.sidebar.WorktreeContextMenu.workspaceSection', 'Workspace')}
                 </DropdownMenuLabel>
+              )}
+              {!isMultiContext && !openedFromAgentRow && !isDeleting && (
+                <ProjectTeamMenuItem repo={repo} worktree={worktree} />
               )}
               {!isMultiContext && <WorktreeWslHostStartMenuItem worktreeId={worktree.id} />}
               {isMultiContext ? (

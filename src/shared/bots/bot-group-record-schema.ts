@@ -114,6 +114,14 @@ export const BotGroupSchema = lazyZodSchema(() =>
     /** Its hidden home, `~/.orca/bots/<folder>`, which holds the room tab as a bot's home holds its chat. */
     folder: z.string().min(1),
     folderWorkspaceId: z.string().min(1),
+    // A separate launch target, never owned or deleted by the room.
+    teamWorkspace: z
+      .object({
+        id: z.string().min(1),
+        path: z.string().min(1),
+        instanceId: z.string().min(1).optional()
+      })
+      .optional(),
     createdAt: z.number(),
     /** The original room's members; each thread holds its own sessions for the same bots. */
     members: z.array(BotGroupMemberSchema),

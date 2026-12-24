@@ -31091,6 +31091,23 @@
     "createBranchFailed": "Orca 无法创建分支。请在终端中检查此仓库，然后重试",
     "openDiff": "打开差异"
   },
+  "projectTeam": {
+    "loading": "正在加载成员和讨论…",
+    "menu": "Agent Team 项目讨论…",
+    "title": "项目 Agent Team",
+    "description": "成员在选定工作区内讨论代码。默认全员回复，也可以用 @ 点名。",
+    "workspace": "讨论工作区",
+    "root": "项目根目录",
+    "gone": "工作区不可用",
+    "open": "打开 {{name}}",
+    "name": "新讨论名称",
+    "newMember": "新建 bot",
+    "model": "OpenCode 模型 ID（可选）",
+    "note": "请至少选择两名成员。新建的 bot 将保留在 Bots 中。讨论时要求成员不修改文件，并以询问模式启动。",
+    "disabled": "请先在设置中启用 Bots。",
+    "create": "创建讨论",
+    "upgrade": "请先更新工作区所在主机的 Orca 服务端，再创建项目讨论。"
+  },
   "bots": {
     "connectorBrowser": {
       "openIn": "打开方式…",

@@ -1,3 +1,4 @@
+import { FolderOpen } from 'lucide-react'
 import { botRefKey } from '@/lib/bot-hosts'
 import type { BotGroup } from '../../../../shared/bots/bot-group'
 import { botGroupFaces } from '../../../../shared/bots/bot-group-face-layout'
@@ -30,6 +31,17 @@ export function BotGroupChatHeader({
       >
         {title}
       </h2>
+      {group.teamWorkspace && (
+        <span
+          className="flex min-w-0 max-w-[45%] items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground"
+          title={group.teamWorkspace.path}
+        >
+          <FolderOpen className="size-3.5 shrink-0" />
+          <span className="truncate" dir="rtl">
+            <bdi>{group.teamWorkspace.path}</bdi>
+          </span>
+        </span>
+      )}
     </header>
   )
 }
