@@ -1,3 +1,4 @@
+import { canJoinTeam } from '../../../../shared/bots/team-scope'
 import { translate } from '@/i18n/i18n'
 import { botRefKey } from '@/lib/bot-hosts'
 import type { Bot } from '../../../../shared/bot-types'
@@ -12,6 +13,19 @@ import { parseRelayedWslHostEnvironmentId } from '../../../../shared/remote-runt
 
 // The members dialog's roster across computers: which hosts a room here can hold, and how a
 // group's saved remote members map to and from the catalog's bots.
+
+export function groupRoster(
+  bots: readonly Bot[],
+  group: BotGroup | undefined,
+  canMix: boolean
+): readonly Bot[] {
+  const listed = bots.filter(
+    (bot) =>
+      canJoinTeam(bot, group?.teamWorkspace?.id) &&
+      (!group?.teamWorkspace || group.hostId === bot.hostId)
+  )
+  return canMix ? withUnlistedMembers(listed, group) : listed
+}
 
 /** A room here can hold this computer's bots and paired computers' bots, never an SSH host's. */
 export function mixable(hostId: ExecutionHostId): boolean {

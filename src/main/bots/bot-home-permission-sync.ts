@@ -2,7 +2,7 @@
 import type { Bot } from '../../shared/bot-types'
 import type { BotHomeFollowChanges } from './bot-controller-store'
 import {
-  readBotGroupPermissionSessions,
+  readBotGroupSessions,
   type BotGroupPermissionLookup
 } from './bot-group-permission-sessions'
 import { isBotGroupMemberSession, type BotGroupMember } from '../../shared/bots/bot-group'
@@ -49,7 +49,7 @@ export function syncBotHomePermission(runtime: HomePermissionRuntime, botId: str
       runtime,
       bot,
       false,
-      readBotGroupPermissionSessions(runtime)
+      readBotGroupSessions(runtime, 'permissions')
     )
     if (!bot.permissionMode) {
       await saveFollowed(runtime, new Map([[bot.id, changes]]))
@@ -274,7 +274,7 @@ export function syncDefaultBotHomePermissions(runtime: HomePermissionRuntime): P
 }
 
 async function defaultPass(runtime: HomePermissionRuntime): Promise<void> {
-  const groupLookup = readBotGroupPermissionSessions(runtime)
+  const groupLookup = readBotGroupSessions(runtime, 'permissions')
   const found = await Promise.all(
     runtime.bots
       .list()

@@ -1,4 +1,3 @@
-import { canJoinTeam } from '../../../../shared/bots/team-scope'
 import { missingText } from './bot-group-pick-copy'
 import { botErrorText } from './bot-presentation'
 import { translate } from '@/i18n/i18n'
@@ -46,7 +45,7 @@ import {
   groupMemberKeys,
   isRelayedWslBotHost,
   remoteRoster,
-  withUnlistedMembers
+  groupRoster
 } from './bot-group-members-dialog-roster'
 import {
   BOT_GROUP_NAME_MAX_LENGTH,
@@ -72,15 +71,7 @@ export function BotGroupMembersDialog({
 }): React.JSX.Element {
   const t = useTranslate()
   const allListedBots = useBots()
-  const listedBots = useMemo(
-    () =>
-      (availableBots ?? allListedBots).filter(
-        (bot) =>
-          canJoinTeam(bot, group?.teamWorkspace?.id) &&
-          (!group?.teamWorkspace || group.hostId === bot.hostId)
-      ),
-    [availableBots, allListedBots, group]
-  )
+  const listedBots = availableBots ?? allListedBots
   // A room on this computer can also hold bots on paired computers; a paired server's room holds
   // only that server's bots. A paired web window's bots all live on its one server.
   const canMix =
@@ -89,10 +80,7 @@ export function BotGroupMembersDialog({
     (!group || group.hostId === LOCAL_EXECUTION_HOST_ID)
   // In a room here, a remote member whose computer isn't listed now still shows, so it can be
   // removed. Elsewhere (another computer's room, a paired web window) the remote roster isn't shown.
-  const allBots = useMemo(
-    () => (canMix ? withUnlistedMembers(listedBots, group) : listedBots),
-    [canMix, listedBots, group]
-  )
+  const allBots = useMemo(() => groupRoster(listedBots, group, canMix), [canMix, listedBots, group])
   const manyHosts = useMemo(
     () => !isPairedWebClientWindow() && new Set(allBots.map((bot) => bot.hostId)).size > 1,
     [allBots]

@@ -14,7 +14,7 @@ import type { StructuredAgentSessionHost } from '../native-chat/agent-session-wi
 import type { LaunchOptionsStageTarget } from '../runtime/agent-session/records/agent-session-record-options'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { workspaceConversationKeys } from '../runtime/agent-session/records/agent-session-conversation-key-index'
-import { readBotGroupPermissionSessions } from './bot-group-permission-sessions'
+import { readBotGroupSessions } from './bot-group-permission-sessions'
 import { botHomeRootOf } from './bot-home-chat-name'
 import { botDefaultTarget } from './bot-provider-switch-sync'
 import { botEffectiveLaunchOptions } from './bot-start-options'
@@ -81,7 +81,7 @@ async function syncGroupSeats(
   if (editedKeys.length === 0) {
     return
   }
-  const seatIds = readBotGroupPermissionSessions(runtime).byBotId.get(botId) ?? []
+  const seatIds = readBotGroupSessions(runtime, 'launch').byBotId.get(botId) ?? []
   const options = botEffectiveLaunchOptions(runtime.requireStore().getSettings(), committed)
   // Batched so writing thousands of seats never holds the main process for a frame.
   for (let i = 0; i < seatIds.length; i += SEAT_BATCH) {
