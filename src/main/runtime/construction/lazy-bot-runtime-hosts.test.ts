@@ -103,9 +103,16 @@ it('lists a moved room after its last bot leaves without starting bots for an em
   const { runtime, db, slot } = await coldRuntime()
   const { BOT_GROUP_METHODS } = await import('../rpc/methods/bot-groups')
   const list = BOT_GROUP_METHODS.find((method) => method.name === 'bots.groups.list')!
-  expect(await list.handler(undefined, { runtime })).toEqual({ groups: [] })
+  const empty = {
+    groups: [],
+    teamWorkspaces: true,
+    teamTasks: true,
+    teamBotScopes: true,
+    teamContext: true
+  }
+  expect(await list.handler(undefined, { runtime })).toEqual(empty)
   db.ensureBotGroupTables()
-  expect(await list.handler(undefined, { runtime })).toEqual({ groups: [] })
+  expect(await list.handler(undefined, { runtime })).toEqual(empty)
   expect(slot.loadedBotSubsystems()).toBeNull()
   db.putBotGroup(room)
   const { groups } = await list.handler(undefined, { runtime })
