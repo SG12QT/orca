@@ -8,6 +8,7 @@ import {
 } from '../../shared/agent-session/identity/orca-session-address'
 import { scopedCrewChange } from '../runtime/orchestration/crew/crew-changes'
 import type { OrchestrationDb } from '../runtime/orchestration/db/orchestration-db'
+import { activeRunIds } from '../runtime/orchestration/db/runs/active-runs'
 
 export type SideChatRuns = {
   runIds: string[]
@@ -20,17 +21,6 @@ export type SideChatOpenQuestion = { id: string; to: string; subject: string | n
 const LIMIT = 10
 const J = 'IN (SELECT value FROM json_each(?))'
 const EMPTY_RUNS: SideChatRuns = { runIds: [], finished: [], workers: [] }
-
-const ACTIVE_RUN_SQL = `SELECT 1 WHERE
-  EXISTS (SELECT 1 FROM dispatch_contexts WHERE run_id = ?1 AND status IN ('pending', 'dispatched'))
-  OR EXISTS (SELECT 1 FROM remote_dispatches WHERE run_id = ?1 AND status IN ('pending', 'dispatched') AND task_settled_here = 0)
-  OR EXISTS (SELECT 1 FROM remote_run_links l JOIN remote_placements rp ON rp.conversation_id = l.conversation_id WHERE l.run_id = ?1 AND l.state = 'open' AND rp.state = 'reserved')
-  OR EXISTS (SELECT 1 FROM tasks WHERE run_id = ?1 AND status IN ('pending', 'ready', 'dispatched', 'blocked'))
-  OR EXISTS (SELECT 1 FROM decision_gates WHERE run_id = ?1 AND status = 'pending')
-  OR EXISTS (SELECT 1 FROM messages WHERE to_handle = ?2 AND read = 0 AND delivery_contract = 'current_delivery')
-  OR EXISTS (SELECT 1 FROM question_threads WHERE run_id = ?1 AND status = 'pending')
-  OR EXISTS (SELECT 1 FROM remote_owned_questions WHERE run_id = ?1 AND ended IS NULL)
-  OR EXISTS (SELECT 1 FROM open_bot_requests WHERE from_handle = ?2)`
 
 const strCol = (row: unknown, key: string) => {
   const v = row && typeof row === 'object' ? Object.getOwnPropertyDescriptor(row, key)?.value : null
@@ -171,16 +161,8 @@ export function readSideChatRuns(
   if (!bound.length) {
     return EMPTY_RUNS
   }
-  const stmt = db.db.prepare(ACTIVE_RUN_SQL)
-  const runIds: string[] = []
-  const finished: string[] = []
-  for (const id of bound) {
-    if (stmt.get(id, `run:${id}`)) {
-      runIds.push(id)
-    } else {
-      finished.push(id)
-    }
-  }
+  const runIds = activeRunIds(db, bound)
+  const finished = bound.filter((id) => !runIds.includes(id))
   if (!includeWorkers || !runIds.length) {
     return { runIds, finished, workers: [] }
   }
