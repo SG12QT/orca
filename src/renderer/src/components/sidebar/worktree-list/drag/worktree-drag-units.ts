@@ -26,6 +26,7 @@ type WorktreeDragUnitRow =
   | { type: 'new-external-worktrees-inbox' }
   | { type: 'pending-creation' }
   | { type: 'folder-workspace' }
+  | { type: 'project-team' }
   | { type: 'project-window-marker' }
 
 /** The dragged card's workspace parent rows, whose children it can reorder among. */
@@ -110,6 +111,7 @@ export function getWorktreeDragUnitGroups(
       row.type === 'new-external-worktrees-inbox' ||
       row.type === 'pending-creation' ||
       row.type === 'folder-workspace' ||
+      row.type === 'project-team' ||
       row.type === 'project-window-marker'
     ) {
       if (row.type === 'folder-workspace') {

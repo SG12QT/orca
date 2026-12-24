@@ -30,7 +30,8 @@ export function hasRenderedSidebarRowKey(
     } else if (
       (row.type === 'imported-worktrees-card' ||
         row.type === 'new-external-worktrees-inbox' ||
-        row.type === 'project-window-marker') &&
+        row.type === 'project-window-marker' ||
+        row.type === 'project-team') &&
       row.key === rowKey
     ) {
       return true
@@ -55,7 +56,7 @@ export function collectRenderedSidebarRowKeys(sectionRows: readonly HostSectionR
       keys.add(row.key)
     } else if (row.type === 'new-external-worktrees-inbox') {
       keys.add(row.key)
-    } else if (row.type === 'project-window-marker') {
+    } else if (row.type === 'project-window-marker' || row.type === 'project-team') {
       keys.add(row.key)
     }
   }

@@ -14,7 +14,7 @@ import type {
 import type { RuntimeCompatVerdict } from '../../remote-runtime/protocol/protocol-compat'
 import type { RuntimeHostBlockedReason } from '../../remote-runtime/host-status/runtime-host-status'
 import type { SshConnectionStatus } from '../../remote-runtime/ssh/ssh-types'
-import type { Row } from '../row-types'
+import type { ProjectTeamRow, Row } from '../row-types'
 import { applyProjectHostSections, type ProjectHostSection } from './project-host-sections'
 import { getFolderWorkspaceHostId } from './folder-workspace-host-id'
 import {
@@ -52,7 +52,7 @@ export type HostHeaderRow = Omit<HostSectionOption, 'id'> & {
   emptyProjectSection?: boolean
 }
 
-export type HostSectionRow = Row | HostHeaderRow
+export type HostSectionRow = Row | HostHeaderRow | ProjectTeamRow
 
 function getRowHostId(row: Row, defaultHostId: ExecutionHostId): ExecutionHostId | null {
   switch (row.type) {

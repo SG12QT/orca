@@ -1,4 +1,3 @@
-import { ProjectTeamRows } from '@/components/bots/ProjectTeamRows'
 import {
   getRootProjectHeaderKey,
   getRootProjectHeaderOccurrenceKey
@@ -409,9 +408,6 @@ export function renderWorktreeSectionHeaderRow(
           </div>
         </RepoHeaderMenuScope>
       </ProjectHeaderHostTooltip>
-      {row.repo && isRepoHeader && (
-        <ProjectTeamRows repo={row.repo} collapsed={isHeaderCollapsed} />
-      )}
     </div>
   )
 }

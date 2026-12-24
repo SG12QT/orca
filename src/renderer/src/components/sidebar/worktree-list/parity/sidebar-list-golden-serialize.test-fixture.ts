@@ -139,6 +139,8 @@ export function serializeSidebarRow(
         field('depth', row.depth),
         field('groupDepth', row.groupDepth)
       ])
+    case 'project-team':
+      return line('PROJECT_TEAM', [field('key', row.key), field('repo', row.repo.id)])
     case 'project-window-marker':
       return line('PROJECT_WINDOW', [
         field('key', row.key),

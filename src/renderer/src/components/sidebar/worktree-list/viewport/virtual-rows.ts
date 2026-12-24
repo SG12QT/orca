@@ -32,31 +32,10 @@ export function estimateRenderRowSize(
   _activeStickyHeaderIndex: number | null
 ): number {
   const row = rows[index]
-  if (row?.type === 'host-header') {
-    return (
-      HOST_HEADER_ROW_HEIGHT +
-      6 +
-      (shouldUseHeaderTopSpacing({
-        rows,
-        index,
-        firstHeaderIndex
-      })
-        ? SECONDARY_GROUP_HEADER_TOP_MARGIN
-        : 0)
-    )
-  }
-  if (row?.type === 'header') {
-    return (
-      GROUP_HEADER_ROW_HEIGHT +
-      6 +
-      (shouldUseHeaderTopSpacing({
-        rows,
-        index,
-        firstHeaderIndex
-      })
-        ? SECONDARY_GROUP_HEADER_TOP_MARGIN
-        : 0)
-    )
+  if (row?.type === 'host-header' || row?.type === 'header') {
+    const height = row.type === 'host-header' ? HOST_HEADER_ROW_HEIGHT : GROUP_HEADER_ROW_HEIGHT
+    const spaced = shouldUseHeaderTopSpacing({ rows, index, firstHeaderIndex })
+    return height + 6 + (spaced ? SECONDARY_GROUP_HEADER_TOP_MARGIN : 0)
   }
   if (row?.type === 'imported-worktrees-card' || row?.type === 'new-external-worktrees-inbox') {
     return IMPORTED_WORKTREES_LINE_ROW_HEIGHT + 6
@@ -66,6 +45,9 @@ export function estimateRenderRowSize(
   }
   if (row?.type === 'folder-workspace') {
     return FOLDER_WORKSPACE_ROW_HEIGHT
+  }
+  if (row?.type === 'project-team') {
+    return 32
   }
   if (row?.type === 'project-window-marker') {
     return PROJECT_WINDOW_MARKER_ROW_HEIGHT

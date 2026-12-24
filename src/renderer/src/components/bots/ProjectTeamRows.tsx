@@ -12,7 +12,7 @@ import { openCreatedBotGroup } from './bot-create-open'
 import { toast } from 'sonner'
 import { botErrorText } from './bot-presentation'
 
-export function ProjectTeamRows({ repo, collapsed }: { repo: Repo; collapsed: boolean }) {
+export function ProjectTeamRows({ repo }: { repo: Repo }) {
   const open = useContext(TeamMenu)
   const enabled = useBotsEnabled()
   const hostId = getRepoExecutionHostId(repo)
@@ -30,7 +30,7 @@ export function ProjectTeamRows({ repo, collapsed }: { repo: Repo; collapsed: bo
   const [folded, setFolded] = useState<boolean>()
   const [members, setMembers] = useState(false)
   const t = useTranslate()
-  if (!enabled || !open || hostId.startsWith('ssh:') || collapsed) {
+  if (!enabled || !open) {
     return null
   }
   const isFolded = folded ?? (!rooms.length && !bots.length)
@@ -72,7 +72,7 @@ export function ProjectTeamRows({ repo, collapsed }: { repo: Repo; collapsed: bo
         </Button>
       </div>
       {!isFolded && (
-        <div className="max-h-48 overflow-y-auto pl-2 scrollbar-sleek">
+        <div className="pl-2">
           {rooms.map((room) => {
             const nested = room.teamWorkspace?.id !== id
             const running = room.team?.tasks?.some((task) => task.status === 'running')

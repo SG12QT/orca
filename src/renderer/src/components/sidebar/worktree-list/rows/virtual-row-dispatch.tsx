@@ -1,4 +1,5 @@
 import React from 'react'
+import { ProjectTeamRows } from '@/components/bots/ProjectTeamRows'
 import type { VirtualItem } from '@tanstack/react-virtual'
 import { cn } from '@/lib/class-names'
 import { isLiftedRowKey } from '@/lib/list-interaction/lifted-virtual-rows'
@@ -15,6 +16,7 @@ import type { WorktreeGroupBy } from '../../../../../../shared/sidebar-list/row-
 import { getWorktreeHostIdentity } from '../../../../../../shared/worktree/host-qualified-identity'
 import {
   getStickyHeaderRowProps,
+  getVirtualRowTransform,
   getWorktreeVirtualRowTransform,
   shouldUseHeaderTopSpacing,
   type ActiveStickyIndexes
@@ -184,6 +186,24 @@ export function renderWorktreeVirtualRow(
       vItem,
       measureVirtualRowElement: ctx.measureVirtualRowElement
     })
+  }
+
+  if (row.type === 'project-team') {
+    return (
+      <div
+        key={vItem.key}
+        role="presentation"
+        data-worktree-virtual-row
+        data-worktree-virtual-row-key={String(vItem.key)}
+        data-worktree-virtual-row-start={vItem.start}
+        data-index={vItem.index}
+        ref={ctx.measureVirtualRowElement}
+        className="absolute left-0 right-0 top-0 pb-1"
+        style={{ transform: getVirtualRowTransform(vItem.start) }}
+      >
+        <ProjectTeamRows repo={row.repo} />
+      </div>
+    )
   }
 
   if (row.type === 'project-window-marker') {

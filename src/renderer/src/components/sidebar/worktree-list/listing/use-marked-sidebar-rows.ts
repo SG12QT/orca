@@ -1,4 +1,8 @@
-import { useMemo } from 'react'
+import { useContext, useMemo } from 'react'
+import { TeamMenu } from '@/components/bots/ProjectTeamMenu'
+import { useBotsEnabled } from '@/lib/bot-catalog'
+import { getRepoExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import { getRenderRowKey } from './render-row'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
 import type { HostSectionRow } from '../../../../../../shared/sidebar-list/hosts/host-section-rows'
 import type { ProjectWindowScope } from '../../../../../../shared/sidebar-list/project-window-scope'
@@ -46,7 +50,7 @@ export function useMarkedSidebarRows(
   const effectiveHidePoppedOut =
     hidePoppedOut === true &&
     canHidePoppedOut({ effectiveWindowKey: thisWindowKey, projectScope: projectWindowScope })
-  const markedSectionRows = useMemo(
+  const windowRows = useMemo(
     () =>
       projectWindowScope
         ? rowModel.sectionRows
@@ -78,6 +82,26 @@ export function useMarkedSidebarRows(
       effectiveHidePoppedOut
     ]
   )
+  const teamMenu = useContext(TeamMenu)
+  const botsEnabled = useBotsEnabled()
+  const markedSectionRows = useMemo(() => {
+    if (!botsEnabled || !teamMenu || groupBy !== 'repo') {
+      return windowRows
+    }
+    const result: HostSectionRow[] = []
+    for (const row of windowRows) {
+      result.push(row)
+      if (
+        row.type === 'header' &&
+        row.repo &&
+        !rowModel.effectiveCollapsedGroups.has(row.collapseKey ?? row.key) &&
+        !getRepoExecutionHostId(row.repo).startsWith('ssh:')
+      ) {
+        result.push({ type: 'project-team', key: `team:${getRenderRowKey(row)}`, repo: row.repo })
+      }
+    }
+    return result
+  }, [botsEnabled, teamMenu, groupBy, windowRows, rowModel.effectiveCollapsedGroups])
   const projectCollapseKeys = useMemo(
     () =>
       projectWindowScope || groupBy !== 'repo'
