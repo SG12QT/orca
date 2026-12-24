@@ -1,6 +1,7 @@
 import { parseExecutionHostId } from '../../execution-host/execution-host'
 import { mayDrawHostSections } from '../hosts/host-filtering'
 import { deferHostSectionCollapse, scopeHostSectionCollapse } from '../hosts/host-section-collapse'
+import type { ProjectHostSection } from '../hosts/project-host-sections'
 import { addHostSectionRows } from '../hosts/host-section-rows'
 import {
   filterCollapsedGroupsForProjectWindow,
@@ -38,7 +39,8 @@ export function renderSidebarFeedRows(
     'workspaceHostScope' | 'visibleWorkspaceHostIds' | 'defaultHostId' | 'localHostLabel'
   >,
   collapsedGroups: ReadonlySet<string>,
-  forceCollapseHosts = false
+  forceCollapseHosts = false,
+  projectHosts?: readonly ProjectHostSection[]
 ): Pick<SidebarFeedRows, 'rows' | 'sectionRows'> {
   if (planned.projectWindowScope) {
     const collapsed = filterCollapsedGroupsForProjectWindow(
@@ -63,7 +65,8 @@ export function renderSidebarFeedRows(
     localHostLabel: view.localHostLabel,
     collapsedHostKeys: collapsed,
     forceCollapseHosts,
-    preferProjectGrouping: true,
+    preferProjectGrouping: !projectHosts,
+    projectHosts,
     getProjectGroupHostIds: planned.plan.getProjectGroupHostIds
   })
   const sectionRows = planned.hostScoped

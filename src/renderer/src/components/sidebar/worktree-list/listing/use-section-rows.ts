@@ -272,8 +272,8 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
       localHostLabel: getLocalExecutionHostLabel(),
       collapsedHostKeys: effectiveCollapsedGroups,
       forceCollapseHosts: hostDragActive,
-      // Why: projects/workspaces are the primary sidebar object; host sections are only an explicit host-filter view.
-      preferProjectGrouping: true,
+      preferProjectGrouping: !args.projectHosts,
+      projectHosts: args.projectHosts,
       getProjectGroupHostIds: rowPlan.getProjectGroupHostIds
     })
     return hostScopedGroups
@@ -284,6 +284,7 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
         })
       : sectioned
   }, [
+    args.projectHosts,
     args.visibleWorkspaceHostIds,
     args.workspaceHostScope,
     defaultHostId,

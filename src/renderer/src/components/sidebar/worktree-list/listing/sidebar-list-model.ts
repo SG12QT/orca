@@ -1,3 +1,4 @@
+import type { ProjectHostSection } from '../../../../../../shared/sidebar-list/hosts/project-host-sections'
 import type { AppState } from '@/store/types'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import type { FolderWorkspace } from '../../../../../../shared/folder-workspaces/folder-workspace-types'
@@ -21,6 +22,7 @@ import type { useSidebarHostVisibleScope } from './use-host-visible-scope'
 import type { useSidebarSectionRows } from './use-section-rows'
 
 export type SidebarListModelArgs = {
+  projectHosts?: readonly ProjectHostSection[]
   filterState: SidebarWorktreeFilters['filterState']
   sortBy: SortBy
   groupBy: WorktreeGroupBy
@@ -52,6 +54,7 @@ export type SidebarListModel = {
 }
 
 export type SectionRowsArgs = {
+  projectHosts?: readonly ProjectHostSection[]
   agentSendTargetWorktreeId?: string | null
   groupBy: WorktreeGroupBy
   sortBy: SortBy

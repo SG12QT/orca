@@ -124,6 +124,7 @@ export function useWindowSidebarListModel(args: SidebarListModelArgs): SidebarLi
     [args.collapsedGroups, projectWindowScope]
   )
   const rawRowModel = useSidebarSectionRows({
+    projectHosts: args.projectHosts,
     groupBy: args.groupBy,
     sortBy: args.sortBy,
     projectOrderBy: args.projectOrderBy,

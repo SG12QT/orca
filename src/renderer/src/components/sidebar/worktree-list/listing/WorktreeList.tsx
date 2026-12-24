@@ -161,10 +161,13 @@ const WorktreeList = React.memo(function WorktreeList({
 
   const agentSendTargetWorktreeId = useAgentSendTargetWorktreeId()
   const projectWindowScope = useCurrentWindowProjectScope()
-  const { filterState, hasFilters, clearFilters, revealWorkspaceFilters } =
-    useSidebarWorktreeFilters()
+  const { filterState, projectHosts, hasFilters, clearFilters, revealWorkspaceFilters } =
+    useSidebarWorktreeFilters(
+      groupBy === 'repo' && !projectWindowScope && !isPairedWebClientWindow()
+    )
   const { visibleWorktrees, visibleScope, externalWorktreeCards, rowModel } = useSidebarListModel({
     filterState,
+    projectHosts,
     sortBy,
     groupBy,
     projectOrderBy,

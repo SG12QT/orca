@@ -1,5 +1,5 @@
 import React from 'react'
-import { AlertTriangle, ChevronDown, Loader2, Server, ServerOff } from 'lucide-react'
+import { AlertTriangle, ChevronDown, Loader2, Monitor, Server, ServerOff } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
@@ -142,7 +142,9 @@ export function HostSectionHeader({
             onDragPointerDown && 'cursor-grab active:cursor-grabbing'
           )}
         >
-          {row.vmState ? (
+          {row.kind === 'local' ? (
+            <Monitor className="size-3.5 shrink-0 text-muted-foreground" />
+          ) : row.vmState ? (
             <VmHostIcon state={row.vmState} muted={isSuspended} />
           ) : isDisconnected ? (
             <ServerOff className="size-3.5 shrink-0 text-muted-foreground opacity-80 forced-colors:opacity-100" />
@@ -171,7 +173,7 @@ export function HostSectionHeader({
               {detail.text}
             </span>
           ) : null}
-          <SectionMetricsBadge count={row.count} />
+          {!row.emptyProjectSection && <SectionMetricsBadge count={row.count} />}
         </div>
         <div className="flex size-4 shrink-0 items-center justify-center text-muted-foreground/60 can-hover:opacity-0 transition-opacity group-hover/host-header:opacity-100">
           <ChevronDown

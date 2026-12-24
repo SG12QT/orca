@@ -6,7 +6,13 @@ import type { HostHeaderRow } from '../../../../../../shared/sidebar-list/hosts/
 export function getHostHeaderDetail(
   row: Pick<
     HostHeaderRow,
-    'health' | 'blockedReason' | 'vmState' | 'connectionStatus' | 'kind' | 'detail'
+    | 'health'
+    | 'blockedReason'
+    | 'vmState'
+    | 'connectionStatus'
+    | 'kind'
+    | 'detail'
+    | 'emptyProjectSection'
   >,
   t: Translate = translate
 ): { text: string; isWarning: boolean } | null {
@@ -81,8 +87,14 @@ export function getHostHeaderDetail(
       isWarning: false
     }
   }
+  if (row.emptyProjectSection) {
+    return {
+      text: t('auto.components.sidebar.hostSection.noProjects', 'No projects yet'),
+      isWarning: false
+    }
+  }
   // Transport details add context only for remote hosts.
-  if (row.kind !== 'local') {
+  if (row.kind !== 'local' && row.detail) {
     return { text: translateExecutionHostDetail(row.detail), isWarning: false }
   }
   return null

@@ -9350,6 +9350,7 @@
           "idle": "空闲"
         },
         "hostSection": {
+          "noProjects": "暂无项目",
           "localWindows": "本地 Windows",
           "localMac": "本地 Mac",
           "localLinux": "本地 Linux",

@@ -10521,6 +10521,7 @@
         },
         "projectOrderSaveFailed": "Could not save the complete project order",
         "hostSection": {
+          "noProjects": "No projects yet",
           "localWindows": "Local Windows",
           "localMac": "Local Mac",
           "localLinux": "Local Linux",

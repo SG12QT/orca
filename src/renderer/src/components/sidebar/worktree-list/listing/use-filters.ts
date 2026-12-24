@@ -1,4 +1,6 @@
-import { useCallback } from 'react'
+import { projectHostSections } from '../../../../../../shared/sidebar-list/hosts/project-host-sections'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { useCallback, useMemo } from 'react'
 import { getWorkspaceMarkerWindowKey } from '@/lib/workspace/ownership/window-ownership-index'
 import { useAppStore } from '@/store'
 import { revealHostInHostFilter } from '../controls/host-filter-reveal'
@@ -111,7 +113,7 @@ function getRevealTargetHostId(state: AppState, worktree: Worktree, repo: Repo |
   return getWorktreeExecutionHostId(worktree, repo, defaultHostId)
 }
 
-export function useSidebarWorktreeFilters() {
+export function useSidebarWorktreeFilters(projectView = false) {
   const { filterState, hasFilters, clearFilters, projectScoped, ignorePoppedOut } =
     useSidebarListFilters()
   const revealWorkspaceFilters = useCallback(
@@ -150,5 +152,34 @@ export function useSidebarWorktreeFilters() {
     [ignorePoppedOut, projectScoped]
   )
 
-  return { filterState, hasFilters, clearFilters, revealWorkspaceFilters }
+  const environments = useAppStoreKey('runtimeEnvironments')
+  const hostOrder = useAppStoreKey('workspaceHostOrder')
+  // Keep explicit host filters, project windows and the single-host web client independent.
+  const groupProjectsByHost =
+    projectView &&
+    filterState.workspaceHostScope === 'all' &&
+    filterState.visibleWorkspaceHostIds === null
+  const projectHosts = useMemo(
+    () => (groupProjectsByHost ? projectHostSections(environments, hostOrder) : undefined),
+    [groupProjectsByHost, environments, hostOrder]
+  )
+  const projectFilters = useMemo(
+    () =>
+      projectHosts
+        ? {
+            ...filterState,
+            visibleWorkspaceHostIds: projectHosts.flatMap(({ id, sshAlias }) =>
+              sshAlias ? [id, sshAlias] : [id]
+            )
+          }
+        : filterState,
+    [filterState, projectHosts]
+  )
+  return {
+    filterState: projectFilters,
+    projectHosts,
+    hasFilters,
+    clearFilters,
+    revealWorkspaceFilters
+  }
 }

@@ -230,7 +230,7 @@ export function useMainSidebarListModel(args: SidebarListModelArgs): SidebarList
     )
   )
 
-  const effectiveCollapsedGroups = useEffectiveCollapsedGroups({
+  const collapsed = useEffectiveCollapsedGroups({
     occurrencePlan: planned.plan.occurrencePlan,
     hostScopedGroups: planned.hostScoped,
     collapsedGroups: args.collapsedGroups,
@@ -252,8 +252,8 @@ export function useMainSidebarListModel(args: SidebarListModelArgs): SidebarList
   })
   const [hostDragActive, setHostDragActive] = useState(false)
   const rendered = useMemo(
-    () => renderSidebarFeedRows(planned, view, effectiveCollapsedGroups, hostDragActive),
-    [planned, view, effectiveCollapsedGroups, hostDragActive]
+    () => renderSidebarFeedRows(planned, view, collapsed, hostDragActive, args.projectHosts),
+    [planned, view, collapsed, hostDragActive, args.projectHosts]
   )
   const sectionRows = useMemo(
     () => overlayWindowSectionRows(rendered.sectionRows, worktreeByIdentity, folderByKey),
@@ -284,7 +284,7 @@ export function useMainSidebarListModel(args: SidebarListModelArgs): SidebarList
     rowModel: {
       occurrencePlan: planned.plan.occurrencePlan,
       hostOptions: planned.orderedHostOptions,
-      effectiveCollapsedGroups,
+      effectiveCollapsedGroups: collapsed,
       rows: rendered.rows,
       sectionRows,
       allRepoIds,

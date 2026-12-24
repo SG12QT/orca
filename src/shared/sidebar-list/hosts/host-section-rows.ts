@@ -15,6 +15,7 @@ import type { RuntimeCompatVerdict } from '../../remote-runtime/protocol/protoco
 import type { RuntimeHostBlockedReason } from '../../remote-runtime/host-status/runtime-host-status'
 import type { SshConnectionStatus } from '../../remote-runtime/ssh/ssh-types'
 import type { Row } from '../row-types'
+import { applyProjectHostSections, type ProjectHostSection } from './project-host-sections'
 import { getFolderWorkspaceHostId } from './folder-workspace-host-id'
 import {
   createEmittedPathTracker,
@@ -48,6 +49,7 @@ export type HostHeaderRow = Omit<HostSectionOption, 'id'> & {
   collapsed: boolean
   collapsedHeaderKeys?: readonly string[]
   count: number
+  emptyProjectSection?: boolean
 }
 
 export type HostSectionRow = Row | HostHeaderRow
@@ -97,6 +99,7 @@ export function addHostSectionRows(args: {
   forceCollapseHosts?: boolean
   // Projects remain primary in the default view; explicit host filters retain operational host headers.
   preferProjectGrouping?: boolean
+  projectHosts?: readonly ProjectHostSection[]
   /** Places a project group with no rows of its own in its projects' host sections. */
   getProjectGroupHostIds?: (groupId: string) => readonly ExecutionHostId[]
 }): HostSectionRow[] {
@@ -114,7 +117,7 @@ export function addHostSectionRows(args: {
   if (visibleHostIds && visibleHostIds.length <= 1) {
     return localizeRowsToHost(args.rows, visibleHostIds[0])
   }
-  if (args.hostOptions.length <= 1) {
+  if (!args.projectHosts && args.hostOptions.length <= 1) {
     return localizeRowsToHost(args.rows, args.hostOptions[0]?.id)
   }
 
@@ -249,21 +252,25 @@ export function addHostSectionRows(args: {
 
   flushUnusedPendingRows(pendingRows)
 
-  const hostOrder: ExecutionHostId[] = []
-  for (const host of args.hostOptions) {
-    if (rowsByHostId.has(host.id)) {
-      hostOrder.push(host.id)
+  const hostOrder = args.projectHosts?.map((host) => host.id) ?? []
+  if (args.projectHosts) {
+    applyProjectHostSections(args.projectHosts, hostOptionsById, rowsByHostId)
+  } else {
+    for (const host of args.hostOptions) {
+      if (rowsByHostId.has(host.id)) {
+        hostOrder.push(host.id)
+      }
     }
-  }
-  for (const hostId of rowsByHostId.keys()) {
-    if (!hostOptionsById.has(hostId)) {
-      hostOrder.push(hostId)
+    for (const hostId of rowsByHostId.keys()) {
+      if (!hostOptionsById.has(hostId)) {
+        hostOrder.push(hostId)
+      }
     }
-  }
 
-  // Show host headers only for mixed hosts; registered empty hosts remain in the scope picker.
-  if (contentHostIds.size <= 1) {
-    return localizeRowsToHost(args.rows, contentHostIds.values().next().value)
+    // Other views show headers only when there is content on multiple hosts.
+    if (contentHostIds.size <= 1) {
+      return localizeRowsToHost(args.rows, contentHostIds.values().next().value)
+    }
   }
 
   const result: HostSectionRow[] = [...globalRows]
@@ -281,7 +288,7 @@ export function addHostSectionRows(args: {
   }
   for (const hostId of hostOrder) {
     const hostRows = rowsByHostId.get(hostId)
-    if (!hostRows || hostRows.length === 0) {
+    if (!hostRows || (!args.projectHosts && hostRows.length === 0)) {
       continue
     }
     const host = hostOptionsById.get(hostId) ?? getFallbackHost(hostId, args.localHostLabel)
@@ -300,6 +307,7 @@ export function addHostSectionRows(args: {
       ...(host.blockedReason ? { blockedReason: host.blockedReason } : {}),
       ...(host.vmState ? { vmState: host.vmState } : {}),
       connectionStatus: host.connectionStatus,
+      ...(hostRows.length === 0 ? { emptyProjectSection: true } : {}),
       collapsed,
       ...summarizeHostRows(hostRows, collapsed && !args.forceCollapseHosts)
     })
