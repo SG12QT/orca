@@ -1,3 +1,4 @@
+import { useTranslate } from '@/i18n/use-translate'
 import { useState } from 'react'
 import { ClipboardList, Play, Plus, Square } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -33,16 +34,18 @@ type Props = {
   error: string
   configure: () => void
 }
-const labels = {
-  draft: '草稿',
-  waiting: '等待中',
-  running: '执行中',
-  failed: '失败',
-  verify: '待确认',
-  done: '已完成',
-  cancelled: '已取消'
-}
 export function ProjectTaskBoard({ group, bots, threadId, save, saving, error, configure }: Props) {
+  const t = useTranslate()
+  const labels = {
+    draft: t('projectTeam.draft', 'Draft'),
+    waiting: t('projectTeam.waiting', 'Waiting'),
+    running: t('projectTeam.running', 'Running'),
+    failed: t('projectTeam.failed', 'Failed'),
+    verify: t('projectTeam.verify', 'Needs confirmation'),
+    done: t('projectTeam.done', 'Done'),
+    cancelled: t('projectTeam.cancelled', 'Cancelled')
+  }
+
   const [open, setOpen] = useState(false)
   const [creating, setCreating] = useState(false)
   const [title, setTitle] = useState('')
@@ -83,9 +86,8 @@ export function ProjectTaskBoard({ group, bots, threadId, save, saving, error, c
       })
     } catch (e) {
       setStopError(botErrorText(e))
-    } finally {
-      setStopping(false)
     }
+    setStopping(false)
   }
   function card(task: TeamTask) {
     const bot = bots.find((b) => b.id === task.botId)
@@ -104,20 +106,28 @@ export function ProjectTaskBoard({ group, bots, threadId, save, saving, error, c
                 : 'shrink-0 rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground'
             }
           >
-            {status === 'waiting' && blocked ? '等待前置任务' : labels[status]}
+            {status === 'waiting' && blocked
+              ? t('projectTeam.blocked', 'Waiting for prerequisites')
+              : labels[status]}
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <span>
-            {bot?.name ?? '成员已离开'} · {seatFor(team, task.botId).role}
+            {bot?.name ?? t('projectTeam.left', 'Member left')} · {seatFor(team, task.botId).role}
           </span>
-          {depsText && <span>依赖 {depsText}</span>}
-          {task.threadId !== threadId && <span>其他话题</span>}
+          {depsText && (
+            <span>
+              {t('projectTeam.depends', 'Depends on')} {depsText}
+            </span>
+          )}
+          {task.threadId !== threadId && (
+            <span>{t('projectTeam.otherThread', 'Another thread')}</span>
+          )}
         </div>
         {task.detail && <p className="whitespace-pre-wrap break-words text-sm">{task.detail}</p>}
         {task.result && (
           <details className="text-xs text-muted-foreground">
-            <summary className="cursor-pointer">查看结果</summary>
+            <summary className="cursor-pointer">{t('projectTeam.result', 'View result')}</summary>
             <p className="mt-2 whitespace-pre-wrap break-words">{task.result}</p>
           </details>
         )}
@@ -126,7 +136,7 @@ export function ProjectTaskBoard({ group, bots, threadId, save, saving, error, c
             {status === 'running' ? (
               <Button size="xs" variant="outline" disabled={busy} onClick={() => void stop(task)}>
                 <Square />
-                停止执行
+                {t('projectTeam.stop', 'Stop task')}
               </Button>
             ) : (
               <>
@@ -136,7 +146,7 @@ export function ProjectTaskBoard({ group, bots, threadId, save, saving, error, c
                     disabled={busy}
                     onClick={() => void save({ kind: 'accept', id })}
                   >
-                    确认完成并交接
+                    {t('projectTeam.handoff', 'Confirm completion and hand off')}
                   </Button>
                 )}
                 {status !== 'waiting' && (
@@ -146,7 +156,11 @@ export function ProjectTaskBoard({ group, bots, threadId, save, saving, error, c
                     disabled={busy || !choices.some((b) => b.id === task.botId)}
                     onClick={() => void save({ kind: 'start', id })}
                   >
-                    {status === 'draft' ? (blocked ? '加入等待' : '启动') : '重试'}
+                    {status === 'draft'
+                      ? blocked
+                        ? t('projectTeam.queue', 'Queue')
+                        : t('projectTeam.start', 'Start')
+                      : t('projectTeam.retry', 'Retry')}
                   </Button>
                 )}
                 <Button
@@ -155,7 +169,7 @@ export function ProjectTaskBoard({ group, bots, threadId, save, saving, error, c
                   disabled={busy}
                   onClick={() => void save({ kind: 'cancel', id })}
                 >
-                  取消任务
+                  {t('projectTeam.cancelTask', 'Cancel task')}
                 </Button>
               </>
             )}
@@ -168,14 +182,19 @@ export function ProjectTaskBoard({ group, bots, threadId, save, saving, error, c
     <>
       <Button size="xs" variant="ghost" onClick={() => setOpen(true)}>
         <ClipboardList />
-        任务看板 {tasks.length > 0 && `${done}/${tasks.length}`}
+        {t('projectTeam.board', 'Task board')} {tasks.length > 0 && `${done}/${tasks.length}`}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+        <DialogContent scrollable className="max-h-[85vh] sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>任务看板 · {group.name}</DialogTitle>
+            <DialogTitle>
+              {t('projectTeam.boardTitle', 'Task board ·')} {group.name}
+            </DialogTitle>
             <DialogDescription>
-              同一团队依次执行。前置任务全部成功并报告完成后，系统自动将结果交给下一位。报告不明确时请手动确认。
+              {t(
+                'projectTeam.boardHelp',
+                'Tasks run one at a time. Once all prerequisites succeed and report completion, the next member receives their results. Confirm unclear reports manually.'
+              )}
             </DialogDescription>
           </DialogHeader>
           {(stopError || error) && (
@@ -186,7 +205,9 @@ export function ProjectTaskBoard({ group, bots, threadId, save, saving, error, c
           {!canCreate ? (
             <div className="flex items-center justify-between gap-2 rounded-lg bg-muted p-3 text-sm">
               <span>
-                {execution ? '请先给成员分配复核或执行权限。' : '切换到执行模式后，即可分配任务。'}
+                {execution
+                  ? t('projectTeam.needWorker', 'Give a member review or execution access first.')
+                  : t('projectTeam.needExecution', 'Switch to execution mode to assign tasks.')}
               </span>
               <Button
                 size="sm"
@@ -196,7 +217,7 @@ export function ProjectTaskBoard({ group, bots, threadId, save, saving, error, c
                   configure()
                 }}
               >
-                设置分工
+                {t('projectTeam.assign', 'Set roles')}
               </Button>
             </div>
           ) : (
@@ -208,12 +229,12 @@ export function ProjectTaskBoard({ group, bots, threadId, save, saving, error, c
                 onClick={() => setCreating(!creating)}
               >
                 <Plus />
-                新建任务
+                {t('projectTeam.newTask', 'New task')}
               </Button>
               {tasks.some((t) => t.status === 'draft') && (
                 <Button size="sm" disabled={busy} onClick={() => void save({ kind: 'start' })}>
                   <Play />
-                  启动所有草稿
+                  {t('projectTeam.startDrafts', 'Start all drafts')}
                 </Button>
               )}
               {tasks.length > 0 &&
@@ -224,7 +245,7 @@ export function ProjectTaskBoard({ group, bots, threadId, save, saving, error, c
                     disabled={busy}
                     onClick={() => void save({ kind: 'clear' })}
                   >
-                    清空已结束任务
+                    {t('projectTeam.clearFinished', 'Clear finished tasks')}
                   </Button>
                 )}
             </div>
@@ -232,22 +253,28 @@ export function ProjectTaskBoard({ group, bots, threadId, save, saving, error, c
           {creating && canCreate && (
             <div className="space-y-3 rounded-lg border p-3">
               <Input
-                aria-label="任务名称"
-                placeholder="任务名称"
+                aria-label={t('projectTeam.taskName', 'Task name')}
+                placeholder={t('projectTeam.taskName', 'Task name')}
                 maxLength={160}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
               />
               <Textarea
-                aria-label="任务说明"
-                placeholder="任务说明与验收标准（可选）"
+                aria-label={t('projectTeam.details', 'Task details')}
+                placeholder={t(
+                  'projectTeam.criteria',
+                  'Instructions and acceptance criteria (optional)'
+                )}
                 maxLength={3000}
                 value={detail}
                 onChange={(e) => setDetail(e.target.value)}
               />
               <Select value={assignee} onValueChange={setAssignee}>
-                <SelectTrigger aria-label="执行人" className="w-full">
-                  <SelectValue placeholder="选择执行人" />
+                <SelectTrigger
+                  aria-label={t('projectTeam.assignee', 'Assignee')}
+                  className="w-full"
+                >
+                  <SelectValue placeholder={t('projectTeam.choose', 'Choose an assignee')} />
                 </SelectTrigger>
                 <SelectContent>
                   {choices.map((b) => (
@@ -258,8 +285,10 @@ export function ProjectTaskBoard({ group, bots, threadId, save, saving, error, c
                 </SelectContent>
               </Select>
               {tasks.some((t) => t.status !== 'cancelled') && (
-                <fieldset className="max-h-36 space-y-2 overflow-y-auto text-sm">
-                  <legend className="text-xs text-muted-foreground">前置任务（可多选）</legend>
+                <fieldset className="max-h-36 space-y-2 overflow-y-auto scrollbar-sleek text-sm">
+                  <legend className="text-xs text-muted-foreground">
+                    {t('projectTeam.prerequisites', 'Prerequisites (choose any)')}
+                  </legend>
                   {tasks
                     .filter((t) => t.status !== 'cancelled')
                     .map((t) => (
@@ -281,7 +310,7 @@ export function ProjectTaskBoard({ group, bots, threadId, save, saving, error, c
               )}
               <div className="flex justify-end gap-2">
                 <Button variant="ghost" size="sm" onClick={() => setCreating(false)}>
-                  收起
+                  {t('projectTeam.collapse', 'Collapse')}
                 </Button>
                 <Button
                   size="sm"
@@ -293,7 +322,7 @@ export function ProjectTaskBoard({ group, bots, threadId, save, saving, error, c
                   }
                   onClick={() => void create()}
                 >
-                  保存草稿
+                  {t('projectTeam.saveDraft', 'Save draft')}
                 </Button>
               </div>
             </div>
@@ -302,7 +331,10 @@ export function ProjectTaskBoard({ group, bots, threadId, save, saving, error, c
             <ol className="space-y-2">{tasks.map(card)}</ol>
           ) : (
             <p className="py-6 text-center text-sm text-muted-foreground">
-              暂无任务。先创建开发任务，再添加依赖它的复核任务。
+              {t(
+                'projectTeam.noTasks',
+                'No tasks yet. Create a development task, then add a review task that depends on it.'
+              )}
             </p>
           )}
         </DialogContent>

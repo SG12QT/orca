@@ -1,3 +1,4 @@
+import { useTranslate } from '@/i18n/use-translate'
 import { useState } from 'react'
 import { Users, MessagesSquare, ListChecks } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -33,9 +34,19 @@ import { ProjectTaskBoard } from './ProjectTaskBoard'
 import { BotAvatar } from './BotAvatar'
 
 type Props = { group: BotGroup; threadId?: string; onChange: (next: BotGroup) => void }
-const approvals = { ask: '询问审批', 'accept-edits': '自动接受编辑', auto: '自动审批' }
-const accessLabels = { discussion: '仅讨论', review: '分析与复核', work: '执行工作' }
 export function ProjectTeamControls({ group, onChange, threadId }: Props) {
+  const t = useTranslate()
+  const approvals = {
+    ask: t('projectTeam.ask', 'Ask for approval'),
+    'accept-edits': t('projectTeam.acceptEdits', 'Accept edits automatically'),
+    auto: t('projectTeam.auto', 'Approve automatically')
+  }
+  const accessLabels = {
+    discussion: t('projectTeam.discuss', 'Discuss only'),
+    review: t('projectTeam.review', 'Analyze and review'),
+    work: t('projectTeam.work', 'Execute tasks')
+  }
+
   const bots = useBotGroupMembers(group)
   const [draft, setDraft] = useState<TeamConfig>()
   const [saving, setSaving] = useState(false)
@@ -54,16 +65,18 @@ export function ProjectTeamControls({ group, onChange, threadId }: Props) {
         teamAction
       })
       if (!result.group.team) {
-        throw new Error('请先更新项目所在主机的 Orca 服务端')
+        setError(t('projectTeam.upgradeTeam', 'Update Orca on the project host first.'))
+        setSaving(false)
+        return false
       }
       onChange(result.group)
       setDraft(undefined)
+      setSaving(false)
       return true
     } catch (e) {
       setError(botErrorText(e))
-      return false
-    } finally {
       setSaving(false)
+      return false
     }
   }
   function update(botId: string, patch: Partial<TeamSeat>) {
@@ -85,11 +98,13 @@ export function ProjectTeamControls({ group, onChange, threadId }: Props) {
     <div className="flex shrink-0 flex-wrap items-center justify-center gap-1 border-b px-2 py-1 text-xs">
       <Button size="xs" variant="secondary" onClick={configure}>
         {execution ? <ListChecks /> : <MessagesSquare />}
-        {execution ? '执行模式' : '讨论模式'}
+        {execution
+          ? t('projectTeam.execution', 'Execution mode')
+          : t('projectTeam.discussion', 'Discussion mode')}
       </Button>
       <Button size="xs" variant="ghost" onClick={configure}>
         <Users />
-        成员分工
+        {t('projectTeam.roles', 'Member roles')}
       </Button>
       <ProjectContextDialog key={group.id} group={group} bots={bots} />
       <ProjectTaskBoard
@@ -110,11 +125,14 @@ export function ProjectTeamControls({ group, onChange, threadId }: Props) {
         }}
       >
         {draft && (
-          <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+          <DialogContent scrollable className="max-h-[85vh] sm:max-w-2xl">
             <DialogHeader>
-              <DialogTitle>团队模式与成员分工</DialogTitle>
+              <DialogTitle>{t('projectTeam.rolesTitle', 'Team mode and roles')}</DialogTitle>
               <DialogDescription>
-                设置对整个团队生效。普通消息用于讨论，任务从看板启动。保存设置会将等待中的任务退回草稿。
+                {t(
+                  'projectTeam.rolesHelp',
+                  'These settings apply to the whole team. Use messages for discussion and start tasks from the board. Saving returns queued tasks to draft.'
+                )}
               </DialogDescription>
             </DialogHeader>
             <div className="flex gap-1 rounded-lg bg-muted p-1">
@@ -127,14 +145,16 @@ export function ProjectTeamControls({ group, onChange, threadId }: Props) {
                   aria-pressed={draft.mode === mode}
                   onClick={() => setDraft({ ...draft, mode })}
                 >
-                  {mode === 'discussion' ? '讨论模式' : '执行模式'}
+                  {mode === 'discussion'
+                    ? t('projectTeam.discussion', 'Discussion mode')
+                    : t('projectTeam.execution', 'Execution mode')}
                 </Button>
               ))}
             </div>
             {draft.seats.map((seat) => {
               const bot = bots.find((b) => b.id === seat.botId)
               if (!bot) {
-                return <p key={seat.botId}>成员暂不可用</p>
+                return <p key={seat.botId}>{t('projectTeam.unavailable', 'Member unavailable')}</p>
               }
               const choices = teamApprovals(bot.agent)
               return (
@@ -146,8 +166,8 @@ export function ProjectTeamControls({ group, onChange, threadId }: Props) {
                   </div>
                   <div className="grid gap-2 sm:grid-cols-3">
                     <Input
-                      aria-label={`${bot.name} 角色`}
-                      placeholder="角色，如开发、测试"
+                      aria-label={`${bot.name} ${t('projectTeam.role', 'Role')}`}
+                      placeholder={t('projectTeam.roleHint', 'Role, such as developer or tester')}
                       value={seat.role}
                       maxLength={48}
                       onChange={(e) => update(bot.id, { role: e.target.value })}
@@ -160,7 +180,10 @@ export function ProjectTeamControls({ group, onChange, threadId }: Props) {
                         }
                       }}
                     >
-                      <SelectTrigger aria-label={`${bot.name} 任务权限`} className="w-full">
+                      <SelectTrigger
+                        aria-label={`${bot.name} ${t('projectTeam.taskAccess', 'Task access')}`}
+                        className="w-full"
+                      >
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -185,7 +208,10 @@ export function ProjectTeamControls({ group, onChange, threadId }: Props) {
                         }
                       }}
                     >
-                      <SelectTrigger aria-label={`${bot.name} 审批`} className="w-full">
+                      <SelectTrigger
+                        aria-label={`${bot.name} ${t('projectTeam.approval', 'Approval')}`}
+                        className="w-full"
+                      >
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -201,8 +227,10 @@ export function ProjectTeamControls({ group, onChange, threadId }: Props) {
               )
             })}
             <p className="text-xs text-muted-foreground">
-              仅讨论成员不能接任务。复核成员会收到只读指令，执行成员可按任务修改文件和运行命令。角色指令不提供系统级隔离，工具审批由各
-              CLI 控制。自动审批可能直接执行命令。
+              {t(
+                'projectTeam.policyHelp',
+                'Discussion members cannot take tasks. Reviewers receive read-only instructions. Workers can edit files and run commands. Roles do not enforce system isolation. Each CLI controls tool approvals. Automatic approval may run commands immediately.'
+              )}
             </p>
             {error && (
               <p role="alert" className="text-sm text-destructive">
@@ -211,7 +239,7 @@ export function ProjectTeamControls({ group, onChange, threadId }: Props) {
             )}
             <DialogFooter>
               <Button variant="ghost" disabled={saving} onClick={() => setDraft(undefined)}>
-                取消
+                {t('projectTeam.cancel', 'Cancel')}
               </Button>
               <Button
                 disabled={
@@ -220,7 +248,7 @@ export function ProjectTeamControls({ group, onChange, threadId }: Props) {
                 }
                 onClick={() => void save({ kind: 'configure', config: draft })}
               >
-                保存设置
+                {t('projectTeam.saveSettings', 'Save settings')}
               </Button>
             </DialogFooter>
           </DialogContent>

@@ -1,3 +1,4 @@
+import { useTranslate } from '@/i18n/use-translate'
 import { useEffect, useState } from 'react'
 import { BookOpen } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -27,9 +28,13 @@ import { botErrorText } from './bot-presentation'
 
 type Props = { group: BotGroup; bots: readonly Bot[] }
 type Result = { teamContext?: ProjectContextView }
-const upgrade = '请先升级项目所在主机的 Orca 服务端'
-
 export function ProjectContextDialog({ group, bots }: Props) {
+  const t = useTranslate()
+  const upgrade = t(
+    'projectTeam.upgradeContext',
+    'Update Orca on the project host to manage skills and memory.'
+  )
+
   const [scope, setScope] = useState('')
   const [view, setView] = useState<ProjectContextView>()
   const [draft, setDraft] = useState<TeamContext>()
@@ -68,7 +73,7 @@ export function ProjectContextDialog({ group, bots }: Props) {
     return () => {
       live = false
     }
-  }, [scope, id, hostId, botId])
+  }, [scope, id, hostId, botId, upgrade])
   async function save() {
     if (!draft || saving) {
       return
@@ -81,21 +86,21 @@ export function ProjectContextDialog({ group, bots }: Props) {
         revision: group.revision,
         teamContext: { botId, value: draft }
       })
-      if (!result.teamContext) {
-        throw new Error(upgrade)
+      if (result.teamContext) {
+        change('')
+      } else {
+        setError(upgrade)
       }
-      change('')
     } catch (e) {
       setError(botErrorText(e))
-    } finally {
-      setSaving(false)
     }
+    setSaving(false)
   }
   return (
     <>
       <Button size="xs" variant="ghost" onClick={() => change('shared')}>
         <BookOpen />
-        Skills 和记忆
+        {t('projectTeam.context', 'Skills and memory')}
       </Button>
       <Dialog
         open={!!scope}
@@ -105,38 +110,53 @@ export function ProjectContextDialog({ group, bots }: Props) {
           }
         }}
       >
-        <DialogContent className="max-h-[85vh] overflow-y-auto">
+        <DialogContent scrollable className="max-h-[85vh]">
           <DialogHeader>
-            <DialogTitle>项目 Skills 和记忆</DialogTitle>
+            <DialogTitle>{t('projectTeam.contextTitle', 'Project skills and memory')}</DialogTitle>
             <DialogDescription>
-              同一主机、同一项目下的所有工作区共用。每次发言会读取项目共享内容和当前成员的配置。全局
-              Bot 的 Home 记忆不会带入。
+              {t(
+                'projectTeam.contextHelp',
+                'Workspaces in this project on this host share these settings. Each turn reads shared context and the current member’s settings. Global Bot Home memory stays separate.'
+              )}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
-            <Label htmlFor="project-context-scope">适用范围</Label>
+            <Label htmlFor="project-context-scope">{t('projectTeam.scope', 'Scope')}</Label>
             <Select value={scope} onValueChange={change} disabled={saving || dirty}>
               <SelectTrigger id="project-context-scope" className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="shared">项目共享 · 全部成员</SelectItem>
+                <SelectItem value="shared">
+                  {t('projectTeam.shared', 'Project · All members')}
+                </SelectItem>
                 {bots.map((bot) => (
                   <SelectItem key={bot.id} value={bot.id}>
-                    {bot.teamRepoId ? '项目 Bot' : '全局 Bot'} · {bot.name}
+                    {bot.teamRepoId
+                      ? t('projectTeam.projectBot', 'Project bot')
+                      : t('projectTeam.globalBot', 'Global bot')}{' '}
+                    · {bot.name}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            {dirty && <p className="text-xs text-muted-foreground">保存或取消修改后可切换范围。</p>}
+            {dirty && (
+              <p className="text-xs text-muted-foreground">
+                {t('projectTeam.pending', 'Save or discard your changes before switching scope.')}
+              </p>
+            )}
           </div>
-          {!draft && !error && <p role="status">正在读取项目配置…</p>}
+          {!draft && !error && (
+            <p role="status">{t('projectTeam.reading', 'Loading project settings…')}</p>
+          )}
           {draft && view && (
             <>
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <Label htmlFor="project-memory">
-                    {botId ? '成员在本项目的记忆' : '项目共享记忆'}
+                    {botId
+                      ? t('projectTeam.personalMemory', 'Member memory in this project')
+                      : t('projectTeam.sharedMemory', 'Shared project memory')}
                   </Label>
                   <span className="text-xs text-muted-foreground">
                     {draft.memory.length} / 6000
@@ -148,25 +168,34 @@ export function ProjectContextDialog({ group, bots }: Props) {
                   value={draft.memory}
                   maxLength={6000}
                   disabled={saving}
-                  placeholder="记录项目约定、已确认的结论或交接信息。请勿填写密钥。"
+                  placeholder={t(
+                    'projectTeam.memoryHint',
+                    'Add project conventions, decisions or handoff notes. Keep secrets out of this field.'
+                  )}
                   onChange={(e) => setDraft({ ...draft, memory: e.target.value })}
                 />
                 <p className="text-xs text-muted-foreground">
-                  手动维护，保存后从下一轮生效。清空不会删除已有对话。成员可能在群里转述记忆。
+                  {t(
+                    'projectTeam.memoryHelp',
+                    'Edit manually. Changes apply from the next turn. Clearing memory preserves earlier messages. Members may repeat notes in the room.'
+                  )}
                 </p>
               </div>
               <div className="space-y-2">
                 <div className="text-sm font-medium">
-                  {botId ? '为此成员追加 Skills' : '项目共享 Skills'} · {draft.skills.length} / 32
+                  {botId
+                    ? t('projectTeam.moreSkills', 'Additional member skills')
+                    : t('projectTeam.sharedSkills', 'Shared project skills')}{' '}
+                  · {draft.skills.length} / 32
                 </div>
                 <p className="break-all font-mono text-xs text-muted-foreground">
                   {group.teamWorkspace?.path}
                 </p>
-                <div className="max-h-44 space-y-2 overflow-y-auto">
+                <div className="max-h-44 space-y-2 overflow-y-auto scrollbar-sleek">
                   {[...new Set([...view.available, ...draft.skills])].map((path) => {
                     const checked = draft.skills.includes(path)
                     return (
-                      <Label key={path} className="flex items-start gap-2 font-normal">
+                      <Label key={path} variant="dialog" className="items-start">
                         <Checkbox
                           checked={checked}
                           disabled={saving || (!checked && draft.skills.length >= 32)}
@@ -181,20 +210,23 @@ export function ProjectContextDialog({ group, bots }: Props) {
                         />
                         <span className="break-all font-mono text-xs">
                           {path}
-                          {!view.available.includes(path) && '（此工作区不可用）'}
+                          {!view.available.includes(path) &&
+                            t('projectTeam.missingSkill', '(Unavailable in this workspace)')}
                         </span>
                       </Label>
                     )
                   })}
                   {!view.available.length && (
                     <p className="text-sm text-muted-foreground">
-                      当前工作区未找到可选的 SKILL.md。
+                      {t('projectTeam.emptySkills', 'No SKILL.md files found in this workspace.')}
                     </p>
                   )}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  从 .agents、.codex、.gemini、.opencode 和 .claude 的 skills 目录选择。Orca
-                  仅提示当前工作区存在的选中路径。各 CLI 自行发现的技能仍由其自身配置控制。
+                  {t(
+                    'projectTeam.skillHelp',
+                    'Select from skills folders under .agents, .codex, .gemini, .opencode and .claude. Orca lists selected paths present in this workspace. Each CLI controls its own skill discovery.'
+                  )}
                 </p>
               </div>
             </>
@@ -206,10 +238,14 @@ export function ProjectContextDialog({ group, bots }: Props) {
           )}
           <DialogFooter>
             <Button variant="outline" disabled={saving} onClick={() => change('')}>
-              {dirty ? '放弃修改' : '关闭'}
+              {dirty
+                ? t('projectTeam.discard', 'Discard changes')
+                : t('projectTeam.close', 'Close')}
             </Button>
             <Button disabled={!dirty || saving} onClick={() => void save()}>
-              {saving ? '正在保存…' : '保存配置'}
+              {saving
+                ? t('projectTeam.saving', 'Saving…')
+                : t('projectTeam.saveContext', 'Save settings')}
             </Button>
           </DialogFooter>
         </DialogContent>

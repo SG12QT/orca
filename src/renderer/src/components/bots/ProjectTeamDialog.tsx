@@ -111,6 +111,16 @@ export default function ProjectTeamDialog({
       ({ selected, available }) => selected === 'new' || available.some((b) => b.id === selected)
     )
 
+  function reportUpgrade() {
+    setError(
+      t(
+        'projectTeam.upgrade',
+        'Update Orca on the workspace host before creating a project discussion.'
+      )
+    )
+    submitting.current = false
+    setSaving(false)
+  }
   async function save() {
     if (!ready || submitting.current) {
       return
@@ -126,12 +136,7 @@ export default function ProjectTeamDialog({
         {}
       )
       if (!capabilities.teamBotScopes) {
-        throw new Error(
-          t(
-            'projectTeam.upgrade',
-            'Update Orca on the workspace host before creating a project discussion.'
-          )
-        )
+        return reportUpgrade()
       }
       const botIds: string[] = []
       const used = new Set(bots.map((bot) => bot.name.toLowerCase()))
@@ -158,12 +163,7 @@ export default function ProjectTeamDialog({
           ...(seat.agent === 'opencode' && model.trim() ? { launch: { model: model.trim() } } : {})
         })
         if (created.teamRepoId !== getRepoIdFromWorktreeId(id)) {
-          throw new Error(
-            t(
-              'projectTeam.upgrade',
-              'Update Orca on the workspace host before creating a project discussion.'
-            )
-          )
+          return reportUpgrade()
         }
         setChosen((prev) => ({ ...prev, [seat.agent]: created.id }))
         botIds.push(created.id)
@@ -174,12 +174,7 @@ export default function ProjectTeamDialog({
         botIds
       })
       if (group.teamWorkspace?.id !== id) {
-        throw new Error(
-          t(
-            'projectTeam.upgrade',
-            'Update Orca on the workspace host before creating a project discussion.'
-          )
-        )
+        return reportUpgrade()
       }
       await refreshBotHostGroups(target.hostId).catch(() => undefined)
       onClose()
@@ -200,7 +195,7 @@ export default function ProjectTeamDialog({
         }
       }}
     >
-      <DialogContent className="max-h-[85vh] overflow-y-auto">
+      <DialogContent scrollable className="max-h-[85vh]">
         <DialogHeader>
           <DialogTitle>{t('projectTeam.title', 'Project Agent Team')}</DialogTitle>
           <DialogDescription>
