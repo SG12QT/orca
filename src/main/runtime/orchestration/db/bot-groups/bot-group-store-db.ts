@@ -5,6 +5,7 @@ import {
 } from '../../../../../shared/bots/bot-group-schema'
 import { sliceAtCodeUnitLimit } from '../../../../../shared/text/surrogate-safe-text-slice'
 import type { BotGroup, BotGroupLatest } from '../../../../../shared/bots/bot-group'
+import { readTeamContext, saveTeamContext } from './project-team-context-db'
 import { withoutClearedRoster } from '../../../../bots/bot-group-store-tables'
 import type { OrchestrationDbConnection } from '../orchestration-db'
 import * as botGroupMessageDbMethods from './bot-group-messages-db'
@@ -82,6 +83,9 @@ function indexRemoteAsks(conn: OrchestrationDbConnection): boolean {
 
 export function ensureBotGroupTables(this: OrchestrationDbConnection): boolean {
   this.db.exec(`CREATE TABLE IF NOT EXISTS bot_groups (id TEXT PRIMARY KEY, record TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS project_team_context (
+      repo_id TEXT NOT NULL,bot_id TEXT NOT NULL,revision INTEGER NOT NULL,record TEXT NOT NULL,
+      PRIMARY KEY(repo_id,bot_id));
     CREATE TABLE IF NOT EXISTS bot_group_messages (
       sequence INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE,
       group_id TEXT NOT NULL, record TEXT NOT NULL);
@@ -233,6 +237,8 @@ export function deleteBotGroup(this: OrchestrationDbConnection, groupId: string)
 }
 
 const botGroupStoreDbMethods = {
+  readTeamContext,
+  saveTeamContext,
   ensureBotGroupTables,
   listBotGroups,
   listBotGroupListing,

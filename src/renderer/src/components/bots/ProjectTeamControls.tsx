@@ -28,6 +28,7 @@ import {
 } from '../../../../shared/bots/project-team'
 import { botErrorText } from './bot-presentation'
 import { useBotGroupMembers } from './use-bot-group-members'
+import { ProjectContextDialog } from './ProjectContextDialog'
 import { ProjectTaskBoard } from './ProjectTaskBoard'
 import { BotAvatar } from './BotAvatar'
 
@@ -90,6 +91,7 @@ export function ProjectTeamControls({ group, onChange, threadId }: Props) {
         <Users />
         成员分工
       </Button>
+      <ProjectContextDialog key={group.id} group={group} bots={bots} />
       <ProjectTaskBoard
         group={group}
         bots={bots}

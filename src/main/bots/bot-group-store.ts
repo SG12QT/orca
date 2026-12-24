@@ -24,6 +24,8 @@ export type { BotGroupLatestOrder, PendingGroupTurn }
 
 type BotGroupStoreBackendKeys =
   | keyof typeof botGroupReplyDbMethods
+  | 'readTeamContext'
+  | 'saveTeamContext'
   | 'ensureBotGroupTables'
   | 'listBotGroups'
   | 'listBotGroupListing'
@@ -280,6 +282,13 @@ export class BotGroupStore {
 
   delivered(operationIds: readonly string[]): void {
     this.backend.markBotGroupOperationsDelivered(operationIds)
+  }
+
+  readTeamContext(...args: Parameters<BotGroupStoreBackend['readTeamContext']>) {
+    return this.backend.readTeamContext(...args)
+  }
+  saveTeamContext(...args: Parameters<BotGroupStoreBackend['saveTeamContext']>) {
+    return this.backend.saveTeamContext(...args)
   }
 
   transaction(work: () => void): void {

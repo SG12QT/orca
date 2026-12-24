@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { TeamContextTarget, TeamContextUpdate } from './project-team-context'
 import { TeamAction } from './project-team'
 import { AGENT_SESSION_MESSAGE_IMAGE_MAX_COUNT } from '../agent-session/agent-session-attachments'
 import { BotNameSchema } from './bot-record-schemas'
@@ -40,6 +41,7 @@ export type BotGroupReplyRange = z.infer<typeof BotGroupReplyRangeSchema>
 
 export const BotGroupRead = lazyZodSchema(() =>
   Room.extend({
+    teamContext: TeamContextTarget.optional(),
     beforeSequence: z.number().int().positive().optional(),
     includeReplies: z.boolean().optional(),
     replyRange: BotGroupReplyRangeSchema.optional()
@@ -55,6 +57,7 @@ export const BotGroupUpdate = lazyZodSchema(() =>
     /** The whole remote roster when present; absent keeps it. */
     remoteBots: RemoteBots.optional(),
     teamAction: TeamAction.optional(),
+    teamContext: TeamContextUpdate.optional(),
     replyMode: BotGroupReplyMode.optional()
   })
 )

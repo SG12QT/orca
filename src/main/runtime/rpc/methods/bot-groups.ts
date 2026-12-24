@@ -61,7 +61,8 @@ export const BOT_GROUP_METHODS = [
         groups: groups?.store.listing() ?? [],
         teamWorkspaces: true,
         teamTasks: true,
-        teamBotScopes: true
+        teamBotScopes: true,
+        teamContext: true
       }
     }
   }),
@@ -90,6 +91,25 @@ export const BOT_GROUP_METHODS = [
       assertBotGroupOwner(context)
       assertRemoteRosterCaller(context, params.remoteBots)
       const groups = await botGroups(context.runtime)
+      if (params.teamContext) {
+        if (
+          params.name ||
+          params.botIds ||
+          params.remoteBots ||
+          params.teamAction ||
+          params.replyMode
+        ) {
+          throw new Error('请单独保存项目配置')
+        }
+        context.runtime.bots.assertEnabled()
+        const { editProjectContext } = await import('../../../bots/project-team-context')
+        return {
+          teamContext: await editProjectContext(groups, params.groupId, params.teamContext, {
+            revision: params.revision,
+            value: params.teamContext.value
+          })
+        }
+      }
       return { group: await groups.update(params) }
     }
   }),
@@ -117,6 +137,10 @@ export const BOT_GROUP_METHODS = [
       assertBotGroupOwner(context)
       context.runtime.bots.assertEnabled()
       const groups = await botGroups(context.runtime)
+      if (params.teamContext) {
+        const { editProjectContext } = await import('../../../bots/project-team-context')
+        return { teamContext: await editProjectContext(groups, params.groupId, params.teamContext) }
+      }
       return groups.read(params)
     }
   }),

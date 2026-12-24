@@ -25,6 +25,7 @@ import { assertTurnActive, recordTurnError } from './bot-group-stopped-turn'
 import { scheduleTeam } from './project-team-scheduler'
 import { seatFor } from '../../shared/bots/project-team'
 import { applyTeamApproval } from './project-team-permissions'
+import { projectTurnContext } from './project-team-context'
 import { resolveTeamWorkspace } from './bot-group-workspace'
 import { botGroupTurnBody } from './bot-group-turn-body'
 import { botSessionCliCommand } from './bot-session-cli-command'
@@ -196,6 +197,7 @@ export async function deliverTurn(
           botName: turn.botName,
           roomName: botGroupRoomTitle(room, message.threadId),
           teamWorkspace: room.teamWorkspace,
+          projectContext: await projectTurnContext(groups.store, room, turn.botId),
           seat: seatFor(room.team, turn.botId),
           teamNames,
           context,
