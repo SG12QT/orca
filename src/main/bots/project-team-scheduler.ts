@@ -129,12 +129,16 @@ export function scheduleTeam(groups: BotGroupRuntime, groupId: string): void {
     if (group.team?.mode !== 'execution' || !group.teamWorkspace) {
       return
     }
-    const running = group.team.tasks?.find((t) => t.status === 'running')
-    const current = running ? settle(groups, group, running) : group
+    let current = group
+    for (const running of group.team.tasks ?? []) {
+      if (running.status === 'running') {
+        current = settle(groups, current, running)
+      }
+    }
     if (current !== group) {
       groups.changed()
     }
-    const task = readyTask(current.team?.tasks ?? [])
+    const task = readyTask(current.team?.tasks ?? [], current.team?.parallelism)
     if (!task) {
       return
     }
@@ -152,5 +156,9 @@ export function scheduleTeam(groups: BotGroupRuntime, groupId: string): void {
     }
     groups.changed()
     void deliverTurn(groups, post, post.turns[0])
+    // Re-enter the serialized queue with a fresh revision before reserving another session.
+    if ((current.team?.parallelism ?? 1) > 1) {
+      scheduleTeam(groups, groupId)
+    }
   }).catch((error: unknown) => console.warn('[team] task dispatch failed', error))
 }

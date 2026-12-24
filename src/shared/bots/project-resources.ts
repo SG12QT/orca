@@ -41,6 +41,12 @@ export const LibraryCatalog = z.object({
 export const ProjectResources = lazyZodSchema(() =>
   z.discriminatedUnion('action', [
     z.object({ action: z.literal('library') }).strict(),
+    z
+      .object({
+        action: z.literal('skillPackage'),
+        name: z.string().regex(/^[a-z][a-z0-9-]{0,63}$/)
+      })
+      .strict(),
     z.object({ action: z.literal('preview'), id: resourceId }).strict(),
     z.object({ action: z.literal('read'), workspaceId: z.string().min(1).max(32768) }).strict(),
     z

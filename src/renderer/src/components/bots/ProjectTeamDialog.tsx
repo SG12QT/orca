@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
+import { botRefKey } from '@/lib/bot-hosts'
+import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
+import { remoteRoster, isRelayedWslBotHost, mixable } from './bot-group-members-dialog-roster'
+import { TeamProfiles } from './TeamProfiles'
+import { TeamRosterPicker } from './TeamRosterPicker'
 import { MessagesSquare } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
   DialogContent,
@@ -48,7 +52,8 @@ export default function ProjectTeamDialog({
 }) {
   const t = useTranslate()
   const enabled = useBotsEnabled()
-  const bots = useBots(enabled).filter((bot) => bot.hostId === target.hostId)
+  const catalog = useBots(enabled)
+  const bots = catalog.filter((bot) => bot.hostId === target.hostId)
   const groups = useBotGroups(enabled)
   const rows = useAppStoreEntry('worktreesByRepo', target.repoId ?? null)
   const workspaces = (rows ?? []).filter(
@@ -63,8 +68,9 @@ export default function ProjectTeamDialog({
   const [error, setError] = useState<string | null>(null)
   const [name, setName] = useState('')
   const [model, setModel] = useState('cannbot/DeepSeek-V4.1-Flash')
-  const [chosen, setChosen] = useState<Partial<Record<Role, string>>>({})
-  const [excluded, setExcluded] = useState<Role[]>([])
+  const [picked, setPicked] = useState<string[]>([])
+  const [fresh, setFresh] = useState<Role[]>([])
+  const [derive, setDerive] = useState<string[]>([])
   const submitting = useRef(false)
   const suggested = `${sliceAtCodeUnitLimit(
     path?.split(/[\\/]/).findLast(Boolean) || 'Project',
@@ -92,32 +98,39 @@ export default function ProjectTeamDialog({
     }
   }, [enabled, target.hostId])
 
-  const seats = roles.map((role) => {
-    const repoId = getRepoIdFromWorktreeId(id)
-    const available = bots.filter(
-      (bot) => bot.agent === role.agent && (!bot.teamRepoId || bot.teamRepoId === repoId)
-    )
-    const local = available.filter((bot) => bot.teamRepoId === repoId)
-    const parent = available.find((b) => !b.teamRepoId && !b.projectId)
-    const selected =
-      chosen[role.agent] ??
-      (local.length === 1 ? local[0].id : parent && !local.length ? `derive:${parent.id}` : 'new')
-    return { ...role, available, selected }
-  })
-  const included = seats.filter(({ agent }) => !excluded.includes(agent))
+  const canMix = target.hostId === 'local' && !isPairedWebClientWindow()
+  const candidates = catalog.filter(
+    (bot) =>
+      roles.some((role) => role.agent === bot.agent) &&
+      (bot.hostId === target.hostId
+        ? !bot.teamRepoId || bot.teamRepoId === getRepoIdFromWorktreeId(id)
+        : canMix &&
+          !bot.teamRepoId &&
+          !bot.projectId &&
+          mixable(bot.hostId) &&
+          !isRelayedWslBotHost(bot.hostId))
+  )
+  const chosen = candidates.filter((b) => picked.includes(botRefKey(b)))
+  const remote = chosen.filter((b) => b.hostId !== target.hostId)
+  const included = [
+    ...chosen
+      .filter((b) => b.hostId === target.hostId)
+      .map((b) => ({
+        agent: b.agent,
+        name: b.name,
+        selected: derive.includes(b.id) && !b.teamRepoId && !b.projectId ? `derive:${b.id}` : b.id
+      })),
+    ...roles.filter((r) => fresh.includes(r.agent)).map((r) => ({ ...r, selected: 'new' }))
+  ]
+  const count = picked.length + fresh.length
   const ready =
     enabled &&
     loaded &&
     path &&
-    included.length >= 2 &&
-    included.every(
-      ({ selected, available }) =>
-        selected === 'new' ||
-        available.some(
-          (b) =>
-            b.id === selected || (!b.teamRepoId && !b.projectId && `derive:${b.id}` === selected)
-        )
-    )
+    chosen.length === picked.length &&
+    included.length > 0 &&
+    count >= 2 &&
+    count <= 32
 
   function reportUpgrade() {
     setError(
@@ -138,14 +151,14 @@ export default function ProjectTeamDialog({
     setError(null)
     try {
       // Older servers strip unknown fields and would silently create an unbound group.
-      const capabilities = await callBotRpc<{ teamBotScopes?: boolean }>(
-        target,
-        'bots.groups.list',
-        {}
-      )
-      if (!capabilities.teamBotScopes) {
+      const capabilities = await callBotRpc<{
+        teamBotScopes?: boolean
+        teamRemoteDiscussion?: boolean
+      }>(target, 'bots.groups.list', {})
+      if (!capabilities.teamBotScopes || (remote.length && !capabilities.teamRemoteDiscussion)) {
         return reportUpgrade()
       }
+      const remoteBots = remoteRoster(remote.map(botRefKey), catalog, undefined)
       const botIds: string[] = []
       const used = new Set(bots.map((bot) => bot.name.toLowerCase()))
       for (const seat of included) {
@@ -158,7 +171,7 @@ export default function ProjectTeamDialog({
           (target.path.split(/[\\/]/).findLast(Boolean) || 'Project').replace(/\p{Cc}/gu, ''),
           38
         )
-        const base = `${seat.name} · ${suffix}`
+        const base = `${sliceAtCodeUnitLimit(seat.name, 22)} · ${suffix}`
         let label = base
         for (let n = 2; used.has(label.toLowerCase()); n++) {
           label = `${base} ${n}`
@@ -180,13 +193,22 @@ export default function ProjectTeamDialog({
         ) {
           return reportUpgrade()
         }
-        setChosen((prev) => ({ ...prev, [seat.agent]: created.id }))
+        setPicked((prev) => [
+          ...prev.filter(
+            (k) => !parentId || k !== botRefKey({ id: parentId, hostId: target.hostId })
+          ),
+          botRefKey(created)
+        ])
+        if (!parentId) {
+          setFresh((prev) => prev.filter((a) => a !== seat.agent))
+        }
         botIds.push(created.id)
       }
       const { group } = await callBotGroupRpc<{ group: BotGroup }>(target, 'bots.groups.create', {
         teamWorkspaceId: id,
         name: name.trim() || suggested,
-        botIds
+        botIds,
+        ...(remoteBots.length ? { remoteBots } : {})
       })
       if (group.teamWorkspace?.id !== id) {
         return reportUpgrade()
@@ -223,7 +245,16 @@ export default function ProjectTeamDialog({
         <div className="space-y-2">
           <Label>{t('projectTeam.workspace', 'Discussion workspace')}</Label>
           {workspaces.length > 0 && (
-            <Select value={id} onValueChange={setId} disabled={saving}>
+            <Select
+              value={id}
+              onValueChange={(next) => {
+                setId(next)
+                setPicked([])
+                setDerive([])
+                setFresh([])
+              }}
+              disabled={saving}
+            >
               <SelectTrigger
                 className="w-full"
                 aria-label={t('projectTeam.workspace', 'Discussion workspace')}
@@ -280,65 +311,50 @@ export default function ProjectTeamDialog({
         )}
         {enabled && loaded && (
           <div className="space-y-3">
-            {seats.map(({ agent, name: label, available, selected }) => (
-              <div className="space-y-2" key={agent}>
-                <div className="flex items-center gap-2">
-                  <Checkbox
-                    id={`seat-${agent}`}
-                    checked={!excluded.includes(agent)}
-                    disabled={saving}
-                    onCheckedChange={(checked) =>
-                      setExcluded((prev) =>
-                        checked ? prev.filter((v) => v !== agent) : [...prev, agent]
-                      )
-                    }
-                  />
-                  <Label htmlFor={`seat-${agent}`} className="w-24">
-                    {label}
-                  </Label>
-                  <Select
-                    value={selected}
-                    disabled={saving || excluded.includes(agent)}
-                    onValueChange={(value) => setChosen((prev) => ({ ...prev, [agent]: value }))}
-                  >
-                    <SelectTrigger className="min-w-0 flex-1" aria-label={label}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {available
-                        .filter((bot) => !bot.teamRepoId && !bot.projectId)
-                        .map((bot) => (
-                          <SelectItem key={`derive:${bot.id}`} value={`derive:${bot.id}`}>
-                            {t('projectTeam.derive', 'Derive project bot')} · {bot.name}
-                          </SelectItem>
-                        ))}
-                      {available.map((bot) => (
-                        <SelectItem key={bot.id} value={bot.id}>
-                          {bot.teamRepoId
-                            ? t('projectTeam.local', 'Project')
-                            : t('projectTeam.global', 'Reuse global')}{' '}
-                          · {bot.name}
-                        </SelectItem>
-                      ))}
-                      <SelectItem value="new">
-                        {t('projectTeam.newMember', 'Create a project bot')}
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                {agent === 'opencode' && selected === 'new' && !excluded.includes(agent) && (
-                  <Input
-                    value={model}
-                    disabled={saving}
-                    maxLength={512}
-                    aria-label={t('projectTeam.model', 'OpenCode model ID (optional)')}
-                    placeholder={t('projectTeam.model', 'OpenCode model ID (optional)')}
-                    onChange={(event) => setModel(event.target.value)}
-                  />
-                )}
-              </div>
-            ))}
+            {!isPairedWebClientWindow() && (
+              <TeamProfiles hostId={target.hostId} busy={saving} setBusy={setSaving} />
+            )}
+            <TeamRosterPicker
+              bots={candidates}
+              hostId={target.hostId}
+              saving={saving}
+              picked={picked}
+              setPicked={setPicked}
+              derive={derive}
+              setDerive={setDerive}
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs text-muted-foreground">
+                {t('projectTeam.newMember', 'Create a project bot')}
+              </span>
+              {roles.map(({ agent, name: label }) => (
+                <Button
+                  key={agent}
+                  size="xs"
+                  disabled={saving}
+                  variant={fresh.includes(agent) ? 'secondary' : 'outline'}
+                  aria-pressed={fresh.includes(agent)}
+                  onClick={() =>
+                    setFresh((old) =>
+                      old.includes(agent) ? old.filter((a) => a !== agent) : [...old, agent]
+                    )
+                  }
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+            {fresh.includes('opencode') && (
+              <Input
+                value={model}
+                disabled={saving}
+                maxLength={512}
+                aria-label={t('projectTeam.model', 'OpenCode model ID (optional)')}
+                onChange={(e) => setModel(e.target.value)}
+              />
+            )}
             <p className="text-xs text-muted-foreground">
+              {count}/32 ·{' '}
               {t(
                 'projectTeam.note',
                 'Choose at least two. Project bots work across this project’s workspaces. Reusing a global bot keeps its model, with separate skills and memory here.'

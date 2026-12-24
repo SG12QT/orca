@@ -14,6 +14,8 @@ export type TeamSeat = z.infer<typeof TeamSeat>
 export const TeamConfig = lazyZodSchema(() =>
   z.object({
     mode: z.enum(['discussion', 'execution']),
+    parallelism: z.number().int().min(1).max(4).optional(),
+    curatorBotId: z.string().min(1).optional(),
     seats: z.array(TeamSeat).max(32)
   })
 )
@@ -32,6 +34,7 @@ export const TeamTask = lazyZodSchema(() =>
   TaskDraft.extend({
     id: taskNumber,
     status: z.enum(['draft', 'waiting', 'running', 'done', 'failed', 'verify', 'cancelled']),
+    digestFor: taskNumber.optional(),
     messageId: z.string().uuid().optional(),
     result: z.string().max(1600).optional()
   })
@@ -63,6 +66,19 @@ export function seatFor(team: TeamConfig | undefined, botId: string): TeamSeat {
     }
   )
 }
+/** Knowledge review cannot inherit a developer's edit instructions or auto approval. */
+export function taskSeat(team: ProjectTeam | undefined, botId: string, taskId?: number): TeamSeat {
+  const seat = seatFor(team, botId)
+  if (
+    taskId &&
+    seat.access === 'work' &&
+    team?.tasks?.some((t) => t.id === taskId && t.botId === botId && t.digestFor)
+  ) {
+    return { ...seat, access: 'review', approval: 'ask' }
+  }
+  return seat
+}
+
 export function teamApprovals(agent: string): TeamSeat['approval'][] {
   return (agentChatPermissionModes(agent)?.modes ?? []).filter((mode) => mode !== 'full-access')
 }
@@ -76,6 +92,12 @@ export function checkConfig(
     new Set(config.seats.map((s) => s.botId)).size !== bots.length
   ) {
     throw new Error('成员已变化，请重新设置分工')
+  }
+  if (
+    config.curatorBotId &&
+    !config.seats.some((s) => s.botId === config.curatorBotId && s.access !== 'discussion')
+  ) {
+    throw new Error('知识整理人需要审查或执行权限')
   }
   for (const seat of config.seats) {
     const bot = bots.find((b) => b.id === seat.botId)

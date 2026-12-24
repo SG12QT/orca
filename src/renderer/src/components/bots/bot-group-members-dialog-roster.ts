@@ -22,7 +22,9 @@ export function groupRoster(
   const listed = bots.filter(
     (bot) =>
       canJoinTeam(bot, group?.teamWorkspace?.id) &&
-      (!group?.teamWorkspace || group.hostId === bot.hostId)
+      (!group?.teamWorkspace ||
+        group.hostId === bot.hostId ||
+        (canMix && !bot.teamRepoId && !bot.projectId))
   )
   return canMix ? withUnlistedMembers(listed, group) : listed
 }

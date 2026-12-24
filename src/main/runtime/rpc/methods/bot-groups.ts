@@ -59,9 +59,17 @@ export const BOT_GROUP_METHODS = [
     handler: async (params, context) => {
       assertBotGroupOwner(context)
       const { readLocalLibrary, projectResources } = await import('../../../bots/project-resources')
-      if (params.action === 'library' || params.action === 'preview') {
+      if (
+        params.action === 'skillPackage' ||
+        params.action === 'library' ||
+        params.action === 'preview'
+      ) {
         if (context.caller?.kind !== 'desktop') {
           throw new Error('Open the library on the desktop')
+        }
+        if (params.action === 'skillPackage') {
+          const { readTeamSkill } = await import('../../../bots/project-team-skill')
+          return readTeamSkill(params.name)
         }
         return readLocalLibrary(params)
       }
@@ -81,6 +89,8 @@ export const BOT_GROUP_METHODS = [
         teamWorkspaces: true,
         teamTasks: true,
         teamBotScopes: true,
+        teamParallel: true,
+        teamRemoteDiscussion: true,
         teamContext: true
       }
     }

@@ -19,7 +19,7 @@ const inventory = prefixRpcMethodGroup(
       sessions.MCP_STALE_SESSIONS_METHOD
     ]
   },
-  { exactNames: ['bots.list', 'mcpServers.sessions.stale'] }
+  { exactNames: ['bots.list', 'bots.project.resources', 'mcpServers.sessions.stale'] }
 )
 
 export const LAZY_INTEGRATION_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] = [

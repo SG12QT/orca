@@ -1,5 +1,5 @@
 import type { BotGroup, BotGroupMessage, BotGroupTurn } from '../../shared/bots/bot-group'
-import { seatFor, teamApprovals } from '../../shared/bots/project-team'
+import { taskSeat, teamApprovals } from '../../shared/bots/project-team'
 import type { StructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-host'
 import { setChatMode } from './bot-home-permission-sync'
 import type { BotGroupRuntime } from './bot-group-runtime'
@@ -22,7 +22,7 @@ export async function applyTeamApproval(
   }
   const bot = requireGroupBots(groups, [turn.botId], room.teamWorkspace?.id)[0]
   const record = host.deps.store.requireWritableRecord(turn.sessionId)
-  const seat = seatFor(room.team, turn.botId)
+  const seat = taskSeat(room.team, turn.botId, message.teamTaskId)
   const task = room.team?.tasks?.find(
     (t) => t.id === message.teamTaskId && t.messageId === message.id && t.status === 'running'
   )
@@ -35,7 +35,7 @@ export async function applyTeamApproval(
   ) {
     throw new Error('任务授权已失效')
   }
-  const approval = task && seat.access === 'work' ? seat.approval : 'ask'
+  const approval = task && !task.digestFor && seat.access === 'work' ? seat.approval : 'ask'
   if (
     task &&
     (!teamApprovals(record.provider).includes(approval) || record.provider !== bot.agent)

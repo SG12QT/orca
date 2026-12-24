@@ -23,6 +23,7 @@ import { callBotRpc } from '@/lib/bot-hosts'
 import type { Bot } from '../../../../shared/bot-types'
 import type { BotGroup } from '../../../../shared/bots/bot-group'
 import { seatFor, type TeamAction, type TeamTask } from '../../../../shared/bots/project-team'
+import { matchTeamMember } from '../../../../shared/bots/project-team-match'
 import { botErrorText } from './bot-presentation'
 
 type Props = {
@@ -50,7 +51,7 @@ export function ProjectTaskBoard({ group, bots, threadId, save, saving, error, c
   const [creating, setCreating] = useState(false)
   const [title, setTitle] = useState('')
   const [detail, setDetail] = useState('')
-  const [assignee, setAssignee] = useState('')
+  const [choice, setAssignee] = useState('auto')
   const [deps, setDeps] = useState<number[]>([])
   const [stopping, setStopping] = useState(false)
   const [stopError, setStopError] = useState('')
@@ -60,8 +61,13 @@ export function ProjectTaskBoard({ group, bots, threadId, save, saving, error, c
   const execution = team?.mode === 'execution'
   const done = tasks.filter((t) => t.status === 'done').length
   const busy = saving || stopping
+  const assigned = choice === 'auto' ? matchTeamMember(team, choices, title, detail) : undefined
+  const assignee = choice === 'auto' ? assigned?.id : choice
   const canCreate = execution && choices.length > 0
   async function create() {
+    if (!assignee) {
+      return
+    }
     if (
       await save({
         kind: 'create',
@@ -269,7 +275,7 @@ export function ProjectTaskBoard({ group, bots, threadId, save, saving, error, c
                 value={detail}
                 onChange={(e) => setDetail(e.target.value)}
               />
-              <Select value={assignee} onValueChange={setAssignee}>
+              <Select value={choice} onValueChange={setAssignee}>
                 <SelectTrigger
                   aria-label={t('projectTeam.assignee', 'Assignee')}
                   className="w-full"
@@ -277,6 +283,10 @@ export function ProjectTaskBoard({ group, bots, threadId, save, saving, error, c
                   <SelectValue placeholder={t('projectTeam.choose', 'Choose an assignee')} />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="auto">
+                    {t('projectTeam.smart', 'Match by role and workload')}
+                    {assigned && ` · ${assigned.name}`}
+                  </SelectItem>
                   {choices.map((b) => (
                     <SelectItem value={b.id} key={b.id}>
                       {b.name} · {seatFor(team, b.id).role}

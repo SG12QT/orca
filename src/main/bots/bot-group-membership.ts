@@ -54,8 +54,8 @@ export async function createBotGroup(
   input: z.infer<typeof BotGroupCreate>
 ): Promise<BotGroup> {
   const bots = requireGroupBots(groups, input.botIds, input.teamWorkspaceId)
-  if (input.teamWorkspaceId && (input.remoteBots?.length || bots.length < 2)) {
-    throw new Error('Select at least two bots on the workspace host.')
+  if (input.teamWorkspaceId && bots.length + (input.remoteBots?.length ?? 0) < 2) {
+    throw new Error('Select at least two bots, including one on the workspace host.')
   }
   const teamWorkspace = input.teamWorkspaceId
     ? await resolveTeamWorkspace(groups, input.teamWorkspaceId)
@@ -105,23 +105,23 @@ export async function updateBotGroup(
       if (input.name || input.botIds || input.remoteBots || input.replyMode) {
         throw new Error('请单独更新 Agent Team')
       }
-      return updateProjectTeam(
-        groups,
-        previous,
-        requireGroupBots(
-          groups,
-          previous.members.map((m) => m.botId),
-          previous.teamWorkspace?.id
-        ),
-        input.teamAction
-      )
+      const ids = previous.members.map((m) => m.botId)
+      const members = requireGroupBots(groups, ids, previous.teamWorkspace?.id)
+      return updateProjectTeam(groups, previous, members, input.teamAction)
     }
-    if (previous.teamWorkspace && input.remoteBots?.length) {
-      throw new Error('Team members must run on the workspace host.')
+    if (
+      previous.teamWorkspace &&
+      (input.botIds || input.remoteBots) &&
+      previous.team?.tasks?.some((t) => t.status === 'running' || t.status === 'waiting')
+    ) {
+      throw new Error('请先结束队列中的任务再调整成员')
     }
     const botIds = input.botIds ?? previous.members.map(({ botId }) => botId)
     const bots = requireGroupBots(groups, botIds, previous.teamWorkspace?.id)
     const remoteMembers = remote.resolveRemoteMembers(groups, bots, input, previous, computers)
+    if (previous.teamWorkspace && bots.length + remoteMembers.length < 2) {
+      throw new Error('项目团队至少保留两人')
+    }
     const joiningBots = bots.filter(
       (bot) => !previous.members.some((member) => member.botId === bot.id)
     )

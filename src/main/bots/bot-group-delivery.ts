@@ -23,7 +23,7 @@ import type { BotGroupRuntime } from './bot-group-runtime'
 import { reserveGroupTurns } from './bot-group-turn-reservation'
 import { assertTurnActive, recordTurnError } from './bot-group-stopped-turn'
 import { scheduleTeam } from './project-team-scheduler'
-import { seatFor } from '../../shared/bots/project-team'
+import { taskSeat } from '../../shared/bots/project-team'
 import { applyTeamApproval } from './project-team-permissions'
 import { projectTurnContext } from './project-team-context'
 import { resolveTeamWorkspace } from './bot-group-workspace'
@@ -198,7 +198,7 @@ export async function deliverTurn(
           roomName: botGroupRoomTitle(room, message.threadId),
           teamWorkspace: room.teamWorkspace,
           projectContext: await projectTurnContext(groups.store, room, turn.botId),
-          seat: seatFor(room.team, turn.botId),
+          seat: taskSeat(room.team, turn.botId, message.teamTaskId),
           teamNames,
           context,
           run,

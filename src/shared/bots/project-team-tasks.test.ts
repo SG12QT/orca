@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { ProjectTeam, TeamAction, checkConfig, type TeamTask } from './project-team'
+import { ProjectTeam, TeamAction, checkConfig, taskSeat, type TeamTask } from './project-team'
+import { matchTeamMember } from './project-team-match'
 import { changeTasks, readyTask, taskVerdict } from './project-team-tasks'
 
 function board(): ProjectTeam {
@@ -19,6 +20,63 @@ function board(): ProjectTeam {
   return team
 }
 describe('project task dependencies', () => {
+  it('limits a developer acting as curator to review without changing their other seat', () => {
+    const team = { ...board(), curatorBotId: 'a' }
+    team.tasks = changeTasks(team, {
+      kind: 'create',
+      draft: { botId: 'b', title: 'review', detail: '', dependsOn: [] }
+    })
+    expect(taskSeat(team, 'a', 4)).toMatchObject({ access: 'review', approval: 'ask' })
+    expect(taskSeat(team, 'a', 1)).toMatchObject({ access: 'work', approval: 'auto' })
+    expect(taskSeat(team, 'c', 4).access).toBe('discussion')
+  })
+  it('matches by specialty without selecting a paused or unauthorized developer', () => {
+    const team = board()
+    const bots = [
+      { id: 'a', name: 'Forge-A' },
+      { id: 'b', name: 'Athena' },
+      { id: 'c', name: 'Tesla' }
+    ]
+    expect(matchTeamMember(team, bots, '知识提炼', '')?.id).toBe('b')
+    expect(matchTeamMember(team, bots, '回归测试', '')?.id).not.toBe('c')
+    expect(
+      matchTeamMember(team, [{ ...bots[0], paused: true }, ...bots.slice(1)], '修复', '')
+    ).toBeUndefined()
+  })
+  it('runs independent members concurrently while serializing each member and respecting capacity', () => {
+    const tasks = board().tasks!
+    const running: TeamTask = { ...tasks[0], status: 'running' }
+    const queued = [
+      running,
+      { ...tasks[0], id: 3 },
+      tasks[1],
+      { ...tasks[1], id: 4, dependsOn: [] }
+    ]
+    expect(readyTask(queued)).toBeUndefined()
+    expect(readyTask(queued, 2)?.id).toBe(4)
+    expect(readyTask([...queued, { ...queued[3], status: 'running' }], 2)).toBeUndefined()
+  })
+  it('schedules exactly one dependent knowledge review and never recurses or unlocks on failure', () => {
+    const team = { ...board(), curatorBotId: 'b', tasks: [] as TeamTask[] }
+    team.tasks = changeTasks(team, {
+      kind: 'create',
+      draft: { botId: 'a', title: 'work', detail: '', dependsOn: [] }
+    })
+    expect(team.tasks).toHaveLength(2)
+    expect(team.tasks[1]).toMatchObject({ digestFor: 1, dependsOn: [1], botId: 'b' })
+    team.tasks = changeTasks(team, { kind: 'start', id: 1 })
+    expect(team.tasks[1].status).toBe('waiting')
+    team.tasks[0].status = 'failed'
+    expect(readyTask(team.tasks, 4)).toBeUndefined()
+    team.tasks[0].status = 'done'
+    expect(readyTask(team.tasks, 4)?.id).toBe(2)
+    expect(
+      changeTasks(team, {
+        kind: 'create',
+        draft: { botId: 'b', title: 'notes', detail: '', dependsOn: [] }
+      })
+    ).toHaveLength(3)
+  })
   it('restores a reserved task without double-dispatch and waits for all prerequisites', () => {
     const team = board()
     expect(readyTask(team.tasks ?? [])?.botId).toBe('a')

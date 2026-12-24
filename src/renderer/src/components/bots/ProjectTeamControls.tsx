@@ -18,6 +18,7 @@ import {
   SelectItem,
   SelectValue
 } from '@/components/ui/select'
+import { callBotRpc } from '@/lib/bot-hosts'
 import { callBotGroupRpc } from '@/lib/bot-group-rpc'
 import type { BotGroup } from '../../../../shared/bots/bot-group'
 import {
@@ -47,7 +48,8 @@ export function ProjectTeamControls({ group, onChange, threadId }: Props) {
     work: t('projectTeam.work', 'Execute tasks')
   }
 
-  const bots = useBotGroupMembers(group)
+  const bots = useBotGroupMembers(group).filter((b) => b.hostId === group.hostId)
+  const [advanced, setAdvanced] = useState(false)
   const [draft, setDraft] = useState<TeamConfig>()
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -83,13 +85,22 @@ export function ProjectTeamControls({ group, onChange, threadId }: Props) {
     if (draft) {
       setDraft({
         ...draft,
+        curatorBotId:
+          draft.curatorBotId === botId && patch.access === 'discussion'
+            ? undefined
+            : draft.curatorBotId,
         seats: draft.seats.map((s) => (s.botId === botId ? { ...s, ...patch } : s))
       })
     }
   }
   function configure() {
     setError('')
+    void callBotRpc<{ teamParallel?: boolean }>(group, 'bots.groups.list', {})
+      .then((r) => setAdvanced(!!r.teamParallel))
+      .catch(() => setAdvanced(false))
     setDraft({
+      parallelism: group.team?.parallelism,
+      curatorBotId: group.team?.curatorBotId,
       mode: group.team?.mode ?? 'discussion',
       seats: group.members.map((m) => seatFor(group.team, m.botId))
     })
@@ -151,6 +162,75 @@ export function ProjectTeamControls({ group, onChange, threadId }: Props) {
                 </Button>
               ))}
             </div>
+            {draft.mode === 'execution' &&
+              (advanced ? (
+                <div className="space-y-2 rounded-md border p-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-sm">{t('projectTeam.parallel', 'Parallel tasks')}</span>
+                    <Select
+                      value={String(draft.parallelism ?? 1)}
+                      onValueChange={(v) => setDraft({ ...draft, parallelism: Number(v) })}
+                    >
+                      <SelectTrigger aria-label={t('projectTeam.parallel', 'Parallel tasks')}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {[1, 2, 3, 4].map((n) => (
+                          <SelectItem value={String(n)} key={n}>
+                            {n}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {t(
+                      'projectTeam.parallelHint',
+                      'Only independent tasks on different bots can overlap. Use dependencies for shared files.'
+                    )}
+                  </p>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-sm">
+                      {t('projectTeam.curator', 'Knowledge review after completion')}
+                    </span>
+                    <Select
+                      value={draft.curatorBotId ?? 'off'}
+                      onValueChange={(v) =>
+                        setDraft({ ...draft, curatorBotId: v === 'off' ? undefined : v })
+                      }
+                    >
+                      <SelectTrigger
+                        aria-label={t('projectTeam.curator', 'Knowledge review after completion')}
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="off">{t('projectTeam.noDigest', 'Off')}</SelectItem>
+                        {bots
+                          .filter((b) => seatFor(draft, b.id).access !== 'discussion' && !b.paused)
+                          .map((b) => (
+                            <SelectItem key={b.id} value={b.id}>
+                              {b.name}
+                            </SelectItem>
+                          ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {t(
+                      'projectTeam.curatorHint',
+                      'Add a dependent review task for new work. Drafts stay on the board until reviewed.'
+                    )}
+                  </p>
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  {t(
+                    'projectTeam.advanced',
+                    'This host needs an update for parallel tasks and automatic knowledge review.'
+                  )}
+                </p>
+              ))}
             {draft.seats.map((seat) => {
               const bot = bots.find((b) => b.id === seat.botId)
               if (!bot) {
