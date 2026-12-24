@@ -28,6 +28,7 @@ import {
   SharedBotsPhoneAnswerParams,
   SharedBotsPhoneProvisionParams
 } from '../bots/bot-share-phone'
+import { ProjectResources } from '../bots/project-resources'
 import {
   BrowserClientFileChannelAbortParams,
   BrowserClientFileChannelBeginParams,
@@ -1630,6 +1631,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.offer.reservation': BotOfferKey,
   'bots.offer.reserve': BotRemoteOfferReserve,
   'bots.offer.settle': BotRemoteOfferReceipt,
+  'bots.project.resources': ProjectResources,
   'bots.request.outcome': BotRequestOutcomeParams,
   'bots.roster': BotRoster,
   'bots.sendRunAgain': BotRunSendAgainParams,

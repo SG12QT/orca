@@ -15,20 +15,25 @@ export type TeamTarget = {
   path: string
   hostId: ExecutionHostId
   repoId?: string
+  view?: 'resources' | 'derive'
 }
 
 const TeamDialog = lazy(() => import('./ProjectTeamDialog'))
-const TeamMenu = createContext<((target: TeamTarget) => void) | null>(null)
+const Resources = lazy(() => import('./ResourceCenter'))
+const Derive = lazy(() => import('./DeriveProjectBot'))
+export const TeamMenu = createContext<((target: TeamTarget) => void) | null>(null)
 
 // The menu portal closes on selection. Keep the dialog outside its virtualized row.
 export function ProjectTeamProvider({ children }: { children: ReactNode }) {
   const [target, setTarget] = useState<TeamTarget | null>(null)
+  const Panel =
+    target?.view === 'resources' ? Resources : target?.view === 'derive' ? Derive : TeamDialog
   return (
     <TeamMenu.Provider value={setTarget}>
       {children}
       {target && (
         <Suspense fallback={null}>
-          <TeamDialog key={target.id} target={target} onClose={() => setTarget(null)} />
+          <Panel key={target.id} target={target} onClose={() => setTarget(null)} />
         </Suspense>
       )}
     </TeamMenu.Provider>
@@ -51,11 +56,25 @@ export function ProjectTeamMenuItem({
     return null
   }
   return (
-    <DropdownMenuItem
-      onSelect={() => open({ id, path, hostId, repoId: worktree ? undefined : repo?.id })}
-    >
-      <Users className="size-3.5" />
-      {t('projectTeam.menu', 'Agent Team discussion…')}
-    </DropdownMenuItem>
+    <>
+      <DropdownMenuItem
+        onSelect={() => open({ id, path, hostId, repoId: worktree ? undefined : repo?.id })}
+      >
+        <Users className="size-3.5" />
+        {t('projectTeam.menu', 'Agent Team discussion…')}
+      </DropdownMenuItem>
+      <DropdownMenuItem
+        onSelect={() => open({ id, path, hostId, repoId: repo?.id, view: 'resources' })}
+      >
+        {t('projectTeam.resources', 'Project resources')}
+      </DropdownMenuItem>
+      {repo && !worktree && (
+        <DropdownMenuItem
+          onSelect={() => open({ id, path, hostId, repoId: repo.id, view: 'derive' })}
+        >
+          {t('projectTeam.derive', 'Derive project bot')}
+        </DropdownMenuItem>
+      )}
+    </>
   )
 }

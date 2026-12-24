@@ -48,7 +48,13 @@ export async function editProjectContext(
   if (update.value.skills.some((path) => !allowed.has(path))) {
     throw new Error('Skill 不在此工作区，请刷新后重试')
   }
-  return { value: groups.store.saveTeamContext(repoId, key, update.value), available }
+  return {
+    value: groups.store.saveTeamContext(repoId, key, {
+      ...update.value,
+      resources: saved.resources
+    }),
+    available
+  }
 }
 
 export async function projectTurnContext(
@@ -69,6 +75,7 @@ export async function projectTurnContext(
     : []
   const data = JSON.stringify({
     projectMemory: shared.memory,
+    projectReferences: shared.resources,
     memberMemory: personal.memory,
     skills
   }).replaceAll('$', '\\u0024')

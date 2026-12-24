@@ -1,0 +1,153 @@
+import { useContext, useState } from 'react'
+import { BookOpen, ChevronRight, MessagesSquare, Plus, Users, Bot as BotIcon } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { useBots, useBotsEnabled, openBotHomeTab } from '@/lib/bot-catalog'
+import { useBotGroups } from '@/lib/bot-group-list'
+import { useTranslate } from '@/i18n/use-translate'
+import { getRepoExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import { getRepoIdFromWorktreeId, getRepoMainWorktreeId } from '../../../../shared/worktree/id'
+import type { Repo } from '../../../../shared/repository/repo-types'
+import { TeamMenu } from './ProjectTeamMenu'
+import { openCreatedBotGroup } from './bot-create-open'
+import { toast } from 'sonner'
+import { botErrorText } from './bot-presentation'
+
+export function ProjectTeamRows({ repo, collapsed }: { repo: Repo; collapsed: boolean }) {
+  const open = useContext(TeamMenu)
+  const enabled = useBotsEnabled()
+  const hostId = getRepoExecutionHostId(repo)
+  const id = getRepoMainWorktreeId(repo)
+  const target = { id, path: repo.path, hostId, repoId: repo.id }
+  const rooms = useBotGroups(enabled).filter(
+    (g) =>
+      g.hostId === hostId &&
+      g.teamWorkspace &&
+      getRepoIdFromWorktreeId(g.teamWorkspace.id) === repo.id
+  )
+  const bots = useBots(enabled, 'roster').filter(
+    (bot) => bot.hostId === hostId && bot.teamRepoId === repo.id
+  )
+  const [folded, setFolded] = useState<boolean>()
+  const [members, setMembers] = useState(false)
+  const t = useTranslate()
+  if (!enabled || !open || hostId.startsWith('ssh:') || collapsed) {
+    return null
+  }
+  const isFolded = folded ?? (!rooms.length && !bots.length)
+  const newRoom = t('projectTeam.menu', 'Agent Team discussion…')
+  const newBot = t('projectTeam.derive', 'Derive project bot')
+  const resources = t('projectTeam.resources', 'Project resources')
+  return (
+    <div className="ml-5 mr-1 border-l border-border/60 pl-1 text-xs" data-project-team={repo.id}>
+      <div className="flex items-center gap-0.5">
+        <Button
+          variant="ghost"
+          size="xs"
+          className="h-7 min-w-0 flex-1 justify-start"
+          aria-expanded={!isFolded}
+          onClick={() => setFolded(!isFolded)}
+        >
+          <ChevronRight className={isFolded ? 'size-3' : 'size-3 rotate-90'} />
+          <Users className="size-3.5" />
+          <span className="truncate">Agent Team</span>
+          {rooms.length || null}
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          aria-label={resources}
+          title={resources}
+          onClick={() => open({ ...target, view: 'resources' })}
+        >
+          <BookOpen className="size-3.5" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          aria-label={newRoom}
+          title={newRoom}
+          onClick={() => open(target)}
+        >
+          <Plus className="size-3.5" />
+        </Button>
+      </div>
+      {!isFolded && (
+        <div className="max-h-48 overflow-y-auto pl-2 scrollbar-sleek">
+          {rooms.map((room) => {
+            const nested = room.teamWorkspace?.id !== id
+            const running = room.team?.tasks?.some((task) => task.status === 'running')
+            return (
+              <Button
+                key={room.id}
+                size="xs"
+                variant="ghost"
+                className="flex h-7 w-full justify-start"
+                title={`${room.name} · ${room.teamWorkspace?.path}`}
+                onClick={() => openCreatedBotGroup(room)}
+              >
+                <MessagesSquare className="size-3.5 shrink-0 text-muted-foreground" />
+                <span className="truncate">{room.name}</span>
+                {nested && (
+                  <span className="ml-auto max-w-24 truncate text-muted-foreground">
+                    {room.teamWorkspace?.path.split(/[\\/]/).at(-1)}
+                  </span>
+                )}
+                {running && (
+                  <span className="text-muted-foreground">
+                    {t('projectTeam.inProgress', 'Running')}
+                  </span>
+                )}
+              </Button>
+            )
+          })}
+          <div className="flex items-center">
+            <Button
+              size="xs"
+              variant="ghost"
+              className="h-7 min-w-0 flex-1 justify-start"
+              aria-expanded={members}
+              onClick={() => setMembers(!members)}
+            >
+              <ChevronRight className={members ? 'size-3 rotate-90' : 'size-3'} />
+              {t('projectTeam.projectBots', 'Project bots')} {bots.length}
+            </Button>
+            <Button
+              size="xs"
+              variant="ghost"
+              className="size-6"
+              title={newBot}
+              aria-label={newBot}
+              onClick={() => open({ ...target, view: 'derive' })}
+            >
+              <Plus className="size-3.5" />
+            </Button>
+          </div>
+          {members &&
+            bots.map((bot) => (
+              <Button
+                key={bot.id}
+                size="xs"
+                variant="ghost"
+                className="flex h-7 w-full justify-start"
+                onClick={() =>
+                  void openBotHomeTab(bot).catch((e: unknown) => toast.error(botErrorText(e)))
+                }
+              >
+                <BotIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                <span className="truncate">{bot.name}</span>
+              </Button>
+            ))}
+          <Button
+            size="xs"
+            variant="ghost"
+            className="flex h-7 w-full justify-start"
+            onClick={() => open({ ...target, view: 'resources' })}
+          >
+            <BookOpen className="size-3.5" />
+            {resources}
+          </Button>
+        </div>
+      )}
+    </div>
+  )
+}

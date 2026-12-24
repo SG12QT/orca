@@ -1,3 +1,4 @@
+import { ProjectReferences } from './project-resources'
 import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 
@@ -8,6 +9,7 @@ export const TeamContext = lazyZodSchema(() =>
   z
     .object({
       revision: z.number().int().nonnegative(),
+      resources: ProjectReferences.optional(),
       memory: z.string().max(6000),
       skills: z.array(z.string().min(1).max(512)).max(32)
     })

@@ -98,7 +98,10 @@ export default function ProjectTeamDialog({
       (bot) => bot.agent === role.agent && (!bot.teamRepoId || bot.teamRepoId === repoId)
     )
     const local = available.filter((bot) => bot.teamRepoId === repoId)
-    const selected = chosen[role.agent] ?? (local.length === 1 ? local[0].id : 'new')
+    const parent = available.find((b) => !b.teamRepoId && !b.projectId)
+    const selected =
+      chosen[role.agent] ??
+      (local.length === 1 ? local[0].id : parent && !local.length ? `derive:${parent.id}` : 'new')
     return { ...role, available, selected }
   })
   const included = seats.filter(({ agent }) => !excluded.includes(agent))
@@ -108,7 +111,12 @@ export default function ProjectTeamDialog({
     path &&
     included.length >= 2 &&
     included.every(
-      ({ selected, available }) => selected === 'new' || available.some((b) => b.id === selected)
+      ({ selected, available }) =>
+        selected === 'new' ||
+        available.some(
+          (b) =>
+            b.id === selected || (!b.teamRepoId && !b.projectId && `derive:${b.id}` === selected)
+        )
     )
 
   function reportUpgrade() {
@@ -141,7 +149,8 @@ export default function ProjectTeamDialog({
       const botIds: string[] = []
       const used = new Set(bots.map((bot) => bot.name.toLowerCase()))
       for (const seat of included) {
-        if (seat.selected !== 'new') {
+        const parentId = seat.selected.startsWith('derive:') ? seat.selected.slice(7) : undefined
+        if (seat.selected !== 'new' && !parentId) {
           botIds.push(seat.selected)
           continue
         }
@@ -160,9 +169,15 @@ export default function ProjectTeamDialog({
           agent: seat.agent,
           forGroup: true,
           teamWorkspaceId: id,
-          ...(seat.agent === 'opencode' && model.trim() ? { launch: { model: model.trim() } } : {})
+          ...(parentId ? { teamParentId: parentId } : {}),
+          ...(!parentId && seat.agent === 'opencode' && model.trim()
+            ? { launch: { model: model.trim() } }
+            : {})
         })
-        if (created.teamRepoId !== getRepoIdFromWorktreeId(id)) {
+        if (
+          created.teamRepoId !== getRepoIdFromWorktreeId(id) ||
+          (parentId && created.teamParentId !== parentId)
+        ) {
           return reportUpgrade()
         }
         setChosen((prev) => ({ ...prev, [seat.agent]: created.id }))
@@ -290,6 +305,13 @@ export default function ProjectTeamDialog({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
+                      {available
+                        .filter((bot) => !bot.teamRepoId && !bot.projectId)
+                        .map((bot) => (
+                          <SelectItem key={`derive:${bot.id}`} value={`derive:${bot.id}`}>
+                            {t('projectTeam.derive', 'Derive project bot')} · {bot.name}
+                          </SelectItem>
+                        ))}
                       {available.map((bot) => (
                         <SelectItem key={bot.id} value={bot.id}>
                           {bot.teamRepoId

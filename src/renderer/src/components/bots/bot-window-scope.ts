@@ -24,7 +24,7 @@ import {
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import { getWorktreeHostIdentity } from '../../../../shared/worktree/host-qualified-identity'
 import type { Worktree } from '../../../../shared/worktree/types'
-import { botSidebarEntryKey, useHostKeyedBotSidebarEntries } from './bot-sidebar-entry-keys'
+import * as rows from './bot-sidebar-entry-keys'
 import { buildBotWindowShortcutTargets } from './bot-window-shortcut-targets'
 
 export type UnresolvedBotWindowClaim = {
@@ -34,13 +34,16 @@ export type UnresolvedBotWindowClaim = {
 
 /** Scope all listed bots and bot groups down to only those claimed by a popped-out bot window. */
 export function scopeBotWindowItems(
-  claims: readonly BotWindowClaim[],
+  claims: readonly BotWindowClaim[] | null,
   allBots: readonly Bot[],
   allGroups: readonly BotGroup[]
 ): {
   readonly bots: Bot[]
   readonly groups: BotGroup[]
 } {
+  if (!claims) {
+    return rows.globalBotRows(allBots, allGroups)
+  }
   if (claims.length === 0) {
     return { bots: [], groups: [] }
   }
@@ -112,7 +115,7 @@ export function hasUnmatchedBotClaim(
   )
 }
 
-/** Resolve scoped bots, groups, and host-down state for a popped-out bot or bot-tab window (pass-through in main). */
+/** Resolve scoped bots, groups, and host-down state for a popped-out bot or bot-tab window (global entries in main). */
 export function useBotWindowScopedLists(
   windowScoped: boolean,
   scopedClaimsOverride?: readonly BotWindowClaim[]
@@ -127,17 +130,13 @@ export function useBotWindowScopedLists(
   )
   const allGroups = useBotGroups(needGroups)
   const scoped = useMemo(
-    () => (windowScoped ? scopeBotWindowItems(windowClaims, allBots, allGroups) : null),
+    () => scopeBotWindowItems(windowScoped ? windowClaims : null, allBots, allGroups),
     [windowScoped, windowClaims, allBots, allGroups]
   )
-  const bots = scoped ? scoped.bots : allBots
-  const groups = scoped ? scoped.groups : allGroups
+  const { bots, groups } = scoped
   const workspaces = useBotHomeWorkspaces(allBots, allGroups)
-  const allEntries = useHostKeyedBotSidebarEntries(allBots, allGroups, workspaces)
-  const savedEntries = useMemo(() => {
-    const here = scoped && new Set([...scoped.bots, ...scoped.groups].map(botSidebarEntryKey))
-    return here ? allEntries.filter(({ id }) => here.has(id)) : allEntries
-  }, [scoped, allEntries])
+  const allEntries = rows.useHostKeyedBotSidebarEntries(allBots, allGroups, workspaces)
+  const savedEntries = useMemo(() => rows.visible(allEntries, scoped), [allEntries, scoped])
   const listsRead = useSyncExternalStore(subscribeToBotLists, readBotListsRead)
   const incomplete = !listsRead || allEntries.length < allBots.length + allGroups.length
   // Missing rows would come back above any others this wrote down, so then only the rows here are.

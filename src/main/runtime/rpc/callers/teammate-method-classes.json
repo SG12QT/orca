@@ -802,6 +802,7 @@
     "bots.groups.stop",
     "bots.groups.turnRows",
     "bots.groups.update",
+    "bots.project.resources",
     "bots.imessage.setup",
     "bots.import.done",
     "bots.import.plan",

@@ -1,3 +1,5 @@
+import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
+import { ResourceLauncher } from './ResourceLauncher'
 import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { lazyWithPreload } from '@/app-shell/startup/lazy-with-retry'
 import { LoadingMarker } from '@/components/sidebar/SidebarLoadingStatus'
@@ -246,6 +248,7 @@ export function SidebarBotsSectionGate({
   )
   return (
     <>
+      {!isPairedWebClientWindow() && <ResourceLauncher />}
       {full ? (
         <Full.WithFallback
           {...props}

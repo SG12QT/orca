@@ -10,6 +10,7 @@ import {
   BotGroupRenameThread,
   BotGroupReorder
 } from '../../../../shared/bots/bot-group'
+import { ProjectResources } from '../../../../shared/bots/project-resources'
 import { discoverStoredBotGroups } from '../../../bots/bot-group-runtime-registry'
 import { loadBotSubsystems } from '../../construction/bot-subsystems-slot'
 import type { OrcaRuntimeService } from '../../orca-runtime'
@@ -50,6 +51,24 @@ function opensRoomTabOnHost(
 }
 
 export const BOT_GROUP_METHODS = [
+  defineMethod({
+    name: 'bots.project.resources',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: ProjectResources,
+    handler: async (params, context) => {
+      assertBotGroupOwner(context)
+      const { readLocalLibrary, projectResources } = await import('../../../bots/project-resources')
+      if (params.action === 'library' || params.action === 'preview') {
+        if (context.caller?.kind !== 'desktop') {
+          throw new Error('Open the library on the desktop')
+        }
+        return readLocalLibrary(params)
+      }
+      context.runtime.bots.assertEnabled()
+      return projectResources(await botGroups(context.runtime), params)
+    }
+  }),
   defineMethod({
     name: 'bots.groups.list',
     permission: 'workspace',

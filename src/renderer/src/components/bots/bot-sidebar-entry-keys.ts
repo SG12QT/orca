@@ -104,3 +104,17 @@ export function poppedOutBotEntryKeys(
     )
   )
 }
+
+export function visible<T extends { id: string }>(
+  entries: readonly T[],
+  scope: { bots: readonly Bot[]; groups: readonly BotGroup[] }
+) {
+  const here = new Set([...scope.bots, ...scope.groups].map(botSidebarEntryKey))
+  return entries.filter(({ id }) => here.has(id))
+}
+export function globalBotRows(bots: readonly Bot[], groups: readonly BotGroup[]) {
+  return {
+    bots: bots.filter((bot) => !bot.teamRepoId),
+    groups: groups.filter((group) => !group.teamWorkspace)
+  }
+}
