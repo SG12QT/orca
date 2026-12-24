@@ -4,9 +4,11 @@ import {
   type NeedsSetupProjectHostOption,
   type ProjectHostSetupOption
 } from '@/lib/workspace/creation/project-host-setup-options'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { syncSshConfigTargetsPassively } from '@/runtime/hosts/ssh/ssh-config-passive-sync'
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import RunTargetCombobox from './RunTargetCombobox'
+import { workspaceRunTargetHosts } from './workspace-run-target-hosts'
 import { ConnectHostButton, NeedsSetupHostIcon, SetLocationButton } from './RunTargetRowActions'
 import type { EphemeralVmRecipeOption, RunTargetHostOption } from './run-target-options'
 import type { WslHostDistro } from '../../../../../shared/remote-runtime/wsl-hosts/wsl-host-types'
@@ -65,7 +67,9 @@ export default function WorkspaceRunTargetCombobox({
       })
   }
 
-  const options = hostOptions.map((option): RunTargetHostOption => {
+  const environments = useAppStoreKey('runtimeEnvironments')
+  const visibleHosts = workspaceRunTargetHosts(hostOptions, environments, selected)
+  const options = visibleHosts.map((option): RunTargetHostOption => {
     const id = getProjectHostSetupSelectionKey(option)
     const { hostId, label } = option
     if (option.kind === 'ready') {
