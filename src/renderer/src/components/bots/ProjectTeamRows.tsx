@@ -38,7 +38,10 @@ export function ProjectTeamRows({ repo }: { repo: Repo }) {
   const newBot = t('projectTeam.derive', 'Derive project bot')
   const resources = t('projectTeam.resources', 'Project resources')
   return (
-    <div className="ml-5 mr-1 border-l border-border/60 pl-1 text-xs" data-project-team={repo.id}>
+    <div
+      className="ml-5 mr-1 border-l border-border/60 pb-1 pl-1 text-xs"
+      data-project-team={repo.id}
+    >
       <div className="flex items-center gap-0.5">
         <Button
           variant="ghost"

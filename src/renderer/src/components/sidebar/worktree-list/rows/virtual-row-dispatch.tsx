@@ -198,7 +198,7 @@ export function renderWorktreeVirtualRow(
         data-worktree-virtual-row-start={vItem.start}
         data-index={vItem.index}
         ref={ctx.measureVirtualRowElement}
-        className="absolute left-0 right-0 top-0 pb-1"
+        className="absolute left-0 right-0 top-0"
         style={{ transform: getVirtualRowTransform(vItem.start) }}
       >
         <ProjectTeamRows repo={row.repo} />
@@ -269,6 +269,7 @@ export function renderWorktreeVirtualRow(
     >
       <div
         className="relative"
+        data-project-workspace={frame.projectChild ? '' : undefined}
         data-worktree-lineage-row={frame.guides ? '' : undefined}
         style={{ paddingTop: frame.before, paddingBottom: frame.closing + frame.after }}
       >

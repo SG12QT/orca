@@ -9,9 +9,7 @@ import {
 import { isPinnedWorktreeRow, workspaceRowIdentity } from './renderable-rows'
 import type { WorktreeGroupBy } from '../../../../../../shared/sidebar-list/row-types'
 import {
-  getFolderWorkspaceRowGeometry,
-  getWorktreeCardContentIndentDirect,
-  getWorktreeCardSurfaceInsetDirect,
+  getRootWorkspaceRowGeometry,
   FLUSH_CARD_CONTENT_PULLBACK,
   NEW_CARD_STYLE_STATUS_LANE_EXTRA_PULLBACK,
   FLUSH_CARD_MIN_CONTENT_INSET,
@@ -32,6 +30,7 @@ export type LineageRowFrame = {
   after: number
   closing: number
   guides: LineageRowGuides | null
+  projectChild?: boolean
 }
 
 /** One ancestor line passing through a row; rows share their parent's tail so building is O(1). */
@@ -70,12 +69,16 @@ export function buildLineageRowProjection(
   const rowGap = compactLine ? 0 : 6
   const frames: LineageRowFrame[] = []
   const stack: number[] = []
-  const isGrouped = groupBy !== 'none'
   let hasNestedLineage = false
   let hasCollapsedLineage = false
+  let inTeamSection = false
   for (let index = 0; index < rows.length; index += 1) {
     const row = rows[index]
     const isWorkspace = row.type === 'item' || row.type === 'folder-workspace'
+    if (row.type === 'header' || row.type === 'host-header' || row.type === 'project-team') {
+      inTeamSection = row.type === 'project-team'
+    }
+    const projectChild = inTeamSection && isWorkspace && !isPinnedWorktreeRow(row)
     while (stack.length > 0) {
       const top = stack.at(-1)!
       const parentRow = rows[top]
@@ -114,29 +117,15 @@ export function buildLineageRowProjection(
         // Why: v1 already carries pb-1.5 + border below its toggle; v2 starts the tree line below the card.
         const firstChildGap = !newCardStyle ? 6 : v2 ? 4 : 0
         before = parent === index - 1 ? firstChildGap : 4
-      } else if (row.type === 'folder-workspace') {
-        const geometry = getFolderWorkspaceRowGeometry({
-          experimentalNewWorktreeCardStyle: newCardStyle,
-          isFolderBackedWorkspaceChild:
-            !isPinnedWorktreeRow(row) &&
-            groupBy === 'repo' &&
-            row.projectGroup.createdFrom === 'folder-scan',
-          isGrouped,
-          groupDepth: row.groupDepth,
-          lineageDepth: row.depth
-        })
-        left = geometry.surfaceInset
-        contentIndent = Math.max(0, geometry.cardContentIndent)
       } else {
-        const surfaceInset = getWorktreeCardSurfaceInsetDirect(isGrouped, row.groupDepth)
-        left = surfaceInset
-        contentIndent = Math.max(
-          0,
-          getWorktreeCardContentIndentDirect(isGrouped, row.groupDepth, row.depth) - surfaceInset
-        )
+        const root = getRootWorkspaceRowGeometry(row, groupBy, newCardStyle, projectChild)
+        left = root.left
+        right = root.right
+        contentIndent = root.contentIndent
       }
     }
     frames.push({
+      ...(projectChild ? { projectChild } : {}),
       parent,
       root: parent === null ? index : frames[parent].root,
       end: index,
@@ -144,7 +133,7 @@ export function buildLineageRowProjection(
       right,
       contentIndent,
       before,
-      after: rowGap,
+      after: projectChild ? 4 : rowGap,
       closing: 0,
       guides: null
     })
@@ -162,7 +151,9 @@ export function buildLineageRowProjection(
         frames[frame.end].closing += 7
       }
       const next = frames[index + 1]
-      frame.after = next?.root === frame.root ? 0 : rowGap
+      if (next?.root === frame.root) {
+        frame.after = 0
+      }
     }
     const guideOffset = statusLane || v2 ? NEW_STYLE_GUIDE_OFFSET : LEGACY_GUIDE_OFFSET
     const guideShift = compactLine ? COMPACT_GUIDE_SHIFT : 0

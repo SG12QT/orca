@@ -1,3 +1,6 @@
+import type { WorktreeGroupBy } from '../../../../../../shared/sidebar-list/row-types'
+import { isPinnedWorktreeRow, type WorkspaceItemRow } from '../listing/renderable-rows'
+
 export const SIDEBAR_TREE_INDENT = 18
 // Why: keeps project-grouped cards reading as children after the surface inset is subtracted.
 const PROJECT_WORKTREE_CARD_EXTRA_INDENT = 2
@@ -133,6 +136,45 @@ export function getFolderWorkspaceRowGeometry(args: {
     surfaceInset,
     cardContentIndent: Math.max(0, contentIndent - surfaceInset)
   }
+}
+
+export function getRootWorkspaceRowGeometry(
+  row: WorkspaceItemRow,
+  groupBy: WorktreeGroupBy,
+  newCardStyle: boolean,
+  projectChild: boolean
+): { left: number; right: number; contentIndent: number } {
+  const isGrouped = groupBy !== 'none'
+  if (projectChild) {
+    // Match the team's 20px rail and border. The card margin supplies the 4px gutter.
+    const rail = 20 + 1
+    const iconInset = 6 + 12 + 4
+    return {
+      left: rail,
+      right: WORKTREE_CARD_SURFACE_MARGIN,
+      contentIndent: iconInset - 1 + FLUSH_CARD_CONTENT_PULLBACK
+    }
+  }
+  if (row.type === 'folder-workspace') {
+    const geometry = getFolderWorkspaceRowGeometry({
+      experimentalNewWorktreeCardStyle: newCardStyle,
+      isFolderBackedWorkspaceChild:
+        !isPinnedWorktreeRow(row) &&
+        groupBy === 'repo' &&
+        row.projectGroup.createdFrom === 'folder-scan',
+      isGrouped,
+      groupDepth: row.groupDepth,
+      lineageDepth: row.depth
+    })
+    return {
+      left: geometry.surfaceInset,
+      right: 0,
+      contentIndent: Math.max(0, geometry.cardContentIndent)
+    }
+  }
+  const left = getWorktreeCardSurfaceInsetDirect(isGrouped, row.groupDepth)
+  const anchor = getWorktreeCardContentIndentDirect(isGrouped, row.groupDepth, row.depth)
+  return { left, right: 0, contentIndent: Math.max(0, anchor - left) }
 }
 
 export function getWorktreeCardSurfaceInsetDirect(isGrouped: boolean, groupDepth: number): number {

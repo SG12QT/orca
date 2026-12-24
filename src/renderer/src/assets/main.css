@@ -3325,6 +3325,44 @@ html.native-shell body > .status-bar-change-notice-card {
   background: color-mix(in srgb, var(--sidebar-accent) 40%, transparent);
 }
 
+/* Project workspaces continue the Agent Team rail and share the same compact row rhythm. */
+[data-project-workspace]::before {
+  content: '';
+  @apply pointer-events-none absolute inset-y-0 left-5 border-l border-border/60;
+}
+
+[data-project-workspace] [data-worktree-card-surface] {
+  @apply min-h-7 rounded-md py-0.5;
+}
+
+[data-project-workspace] [data-worktree-card-single-line] {
+  @apply justify-center;
+}
+
+[data-project-workspace] [data-worktree-title-inline-rename=''] {
+  @apply text-xs;
+}
+
+[data-project-workspace] [data-worktree-title-inline-rename='']:not(.font-semibold) {
+  @apply font-medium;
+}
+
+[data-project-workspace] [data-runtime-host-mark] {
+  @apply -mr-0.5;
+}
+
+[data-project-workspace] [data-runtime-host-mark] > svg {
+  @apply size-3.5;
+}
+
+[data-project-workspace] [data-runtime-host-mark='connected'] > svg {
+  color: currentColor;
+}
+
+[data-project-workspace] [data-worktree-title-inline-rename]:first-child {
+  @apply ml-4.5;
+}
+
 /* Why: the Option delete button sits over the end of the title row; hide what it covers instead of reflowing every row (#54022).
    v1/v2 hide only the status slot; classic/compact hide the trailing badge, indicators or line chip unless keyboard-focused, and a
    title that ends the row stops short instead. Same can-hover gate as the button's reveal so they never disagree. */
