@@ -125,6 +125,19 @@ function ResourcePageHost({ active }: { active: boolean }) {
   )
 }
 
+const ProjectResources = lazy(() => import('../components/bots/ProjectResources'))
+
+function ProjectResourcesRoute() {
+  const target = useAppStoreKey('projectResourceTarget')
+  return target ? (
+    <ProjectResources
+      key={JSON.stringify([target.hostId, target.id])}
+      target={target}
+      onClose={appStoreActions.closeProjectResources}
+    />
+  ) : null
+}
+
 function SkillsPageRoute(): React.JSX.Element | null {
   const available = useAppStoreKey('settings', (settings) => settings?.skillsPageAvailable)
   // A paired browser can change hosts while the page is open or in navigation history.
@@ -142,6 +155,7 @@ function ActivePage({ layout }: { layout: AppChromeLayout }): React.JSX.Element 
     <>
       {activeView === 'settings' ? <Settings /> : null}
       <ResourcePageHost active={activeView === 'resourceCenter'} />
+      {activeView === 'projectResources' && <ProjectResourcesRoute />}
       {activeView === 'skills' ? <SkillsPageRoute /> : null}
       {activeView === 'artifacts' ? <ArtifactsPage /> : null}
       {activeView === 'tasks' ? <TaskPage /> : null}

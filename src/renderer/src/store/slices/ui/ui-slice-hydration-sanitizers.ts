@@ -138,6 +138,10 @@ export function sanitizeHydratedActiveView(
     return 'terminal'
   }
   // A paired web client can inherit the last desktop-only view.
+  // The project target lives only in this window's navigation history.
+  if (value === 'projectResources') {
+    return 'terminal'
+  }
   if ((value === 'plugins' || value === 'resourceCenter') && webClient) {
     return 'terminal'
   }

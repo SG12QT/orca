@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import type { TeamTarget } from './ProjectTeamMenu'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -10,6 +12,33 @@ import {
 } from '@/components/ui/select'
 import { useTranslate } from '@/i18n/use-translate'
 export type Draft = { name: string; text: string; kind: string; id?: string }
+// Drafts never leave this window. Preserve the original revision across navigation
+// so returning to an old edit cannot overwrite newer bindings on the host.
+const drafts = new Map<string, { value: Draft; revision: number }>()
+
+export function useProjectResourceDraft(target: TeamTarget, revisionAtLoad: number | undefined) {
+  const key = JSON.stringify([target.hostId, target.id])
+  const [pending, setPending] = useState(() => drafts.get(key))
+  const draft = pending?.value
+  function edit(value?: Draft) {
+    if (!value) {
+      if (drafts.get(key) === pending) {
+        drafts.delete(key)
+      }
+      setPending(undefined)
+      return
+    }
+    const revision = pending?.revision ?? revisionAtLoad
+    if (revision !== undefined) {
+      const next = { value, revision }
+      drafts.set(key, next)
+      setPending(next)
+    }
+  }
+
+  return { draft, edit, revision: pending?.revision }
+}
+
 export function Editor({
   draft,
   edit,
@@ -24,7 +53,7 @@ export function Editor({
   const t = useTranslate()
   return (
     <>
-      <div className="grid gap-3 sm:grid-cols-[1fr_9rem]">
+      <div className="grid gap-3 @[640px]:grid-cols-[minmax(0,1fr)_9rem]">
         <div className="space-y-2">
           <Label htmlFor="ref-title">{t('projectTeam.titleField', 'Resource name')}</Label>
           <Input
@@ -59,7 +88,7 @@ export function Editor({
       <Label htmlFor="ref-body">{t('projectTeam.bodyField', 'Text for this project')}</Label>
       <Textarea
         id="ref-body"
-        className="min-h-48"
+        className="min-h-48 flex-1 resize-none"
         maxLength={12000}
         value={draft.text}
         disabled={busy}

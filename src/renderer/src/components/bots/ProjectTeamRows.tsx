@@ -1,5 +1,6 @@
 import { useContext, useState } from 'react'
 import { BookOpen, ChevronRight, MessagesSquare, Plus, Users, Bot as BotIcon } from 'lucide-react'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { Button } from '@/components/ui/button'
 import { useBots, useBotsEnabled, openBotHomeTab } from '@/lib/bot-catalog'
 import { useBotGroups } from '@/lib/bot-group-list'
@@ -16,6 +17,12 @@ export function ProjectTeamRows({ repo }: { repo: Repo }) {
   const open = useContext(TeamMenu)
   const enabled = useBotsEnabled()
   const hostId = getRepoExecutionHostId(repo)
+  const viewing = useAppStoreKey('activeView', (view) => view === 'projectResources')
+  const matches = useAppStoreKey(
+    'projectResourceTarget',
+    (item) => item?.hostId === hostId && getRepoIdFromWorktreeId(item.id) === repo.id
+  )
+  const active = viewing && matches
   const id = getRepoMainWorktreeId(repo)
   const target = { id, path: repo.path, hostId, repoId: repo.id }
   const rooms = useBotGroups(enabled).filter(
@@ -56,8 +63,9 @@ export function ProjectTeamRows({ repo }: { repo: Repo }) {
           {rooms.length || null}
         </Button>
         <Button
-          variant="ghost"
+          variant={active ? 'secondary' : 'ghost'}
           size="icon-xs"
+          aria-current={active ? 'page' : undefined}
           aria-label={resources}
           title={resources}
           onClick={() => open({ ...target, view: 'resources' })}
@@ -142,7 +150,8 @@ export function ProjectTeamRows({ repo }: { repo: Repo }) {
             ))}
           <Button
             size="xs"
-            variant="ghost"
+            variant={active ? 'secondary' : 'ghost'}
+            aria-current={active ? 'page' : undefined}
             className="flex h-7 w-full justify-start"
             onClick={() => open({ ...target, view: 'resources' })}
           >

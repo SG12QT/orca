@@ -1,3 +1,4 @@
+import type { ProjectResourceTarget } from './ui-slice-contract-core'
 import { previewWorkspaceHistory } from './app-rail-preview-history'
 import type { StateCreator } from 'zustand'
 import type { AppState } from '../../types'
@@ -63,6 +64,7 @@ export type WorktreeNavHistoryAutomationsPageEntry = {
 }
 export type WorktreeNavHistoryViewEntry =
   | WorktreeNavHistorySimpleViewEntry
+  | { kind: 'project-resources'; target: ProjectResourceTarget }
   | WorktreeNavHistoryTaskDetailEntry
   | WorktreeNavHistoryAutomationsPageEntry
 export type WorktreeNavHistoryEntry = (string & {}) | WorktreeNavHistoryViewEntry
@@ -119,34 +121,25 @@ export function getHistoryEntryKey(entry: WorktreeNavHistoryEntry): string {
   if (typeof entry === 'string') {
     return isSimpleViewEntry(entry) ? `view:${entry}` : `worktree:${entry}`
   }
+  if (entry.kind === 'project-resources') {
+    return `view:project-resources:${JSON.stringify([entry.target.hostId, entry.target.id])}`
+  }
   if (entry.kind === 'automations-page') {
     return `view:automations-page:${automationsPageLocationKey(entry.location)}`
   }
+  const sourceScope =
+    entry.sourceContext?.provider === entry.source
+      ? getTaskSourceCacheScope(entry.sourceContext)
+      : 'legacy'
   if (entry.source === 'github') {
-    const sourceScope =
-      entry.sourceContext?.provider === 'github'
-        ? getTaskSourceCacheScope(entry.sourceContext)
-        : 'legacy'
     return `view:task-detail:github:${sourceScope}:${entry.workItem.repoId}:${entry.workItem.type}:${entry.workItem.number}:${entry.initialTab ?? 'conversation'}`
   }
   if (entry.source === 'gitlab') {
-    const sourceScope =
-      entry.sourceContext?.provider === 'gitlab'
-        ? getTaskSourceCacheScope(entry.sourceContext)
-        : 'legacy'
     return `view:task-detail:gitlab:${sourceScope}:${entry.workItem.repoId}:${entry.workItem.type}:${entry.workItem.number}`
   }
   if (entry.source === 'jira') {
-    const sourceScope =
-      entry.sourceContext?.provider === 'jira'
-        ? getTaskSourceCacheScope(entry.sourceContext)
-        : 'legacy'
     return `view:task-detail:jira:${sourceScope}:${entry.issue.siteId ?? 'selected'}:${entry.issue.key}`
   }
-  const sourceScope =
-    entry.sourceContext?.provider === 'linear'
-      ? getTaskSourceCacheScope(entry.sourceContext)
-      : 'legacy'
   return `view:task-detail:linear:${sourceScope}:${entry.issue.workspaceId ?? 'selected'}:${entry.issue.id}`
 }
 
@@ -249,11 +242,15 @@ export function findNextLiveWorktreeHistoryIndex(
 /** Index to park on after closing `view`'s page: the nearest live prior entry, or the current index when there is none. */
 export function rewindHistoryIndexPastView(
   state: AppState,
-  view: WorktreeNavHistorySimpleViewEntry
+  view: WorktreeNavHistorySimpleViewEntry | 'projectResources'
 ): number {
   // Why: Automations records one entry per sub-page; closing the page leaves all of them behind.
   const isView = (entry?: WorktreeNavHistoryEntry): boolean =>
-    view === 'automations' ? isAutomationsHistoryEntry(entry) : entry === view
+    view === 'projectResources'
+      ? typeof entry === 'object' && entry.kind === 'project-resources'
+      : view === 'automations'
+        ? isAutomationsHistoryEntry(entry)
+        : entry === view
   if (!isView(state.worktreeNavHistory[state.worktreeNavHistoryIndex])) {
     return state.worktreeNavHistoryIndex
   }

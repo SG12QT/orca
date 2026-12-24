@@ -1,15 +1,8 @@
 import { useEffect, useState } from 'react'
-import { BookOpen, Check, RefreshCw, Search } from 'lucide-react'
+import { Check, RefreshCw, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter
-} from '@/components/ui/dialog'
+import { ProjectResourceLayout } from './ProjectResourceLayout'
 import { useTranslate } from '@/i18n/use-translate'
 import { readProjectBindings } from './read-project-bindings'
 import { callBotRpc } from '@/lib/bot-hosts'
@@ -28,14 +21,12 @@ export default function ResourceCenter({
   target,
   initialId = '',
   initialBindings,
-  onOpenPage,
   onClose
 }: {
   target: TeamTarget
   initialId?: string
   initialBindings?: ProjectBindings
-  onOpenPage: () => void
-  onClose: () => void
+  onClose: (boundId?: string) => void
 }) {
   const t = useTranslate()
   const [items, setItems] = useState<LibraryItem[]>([])
@@ -171,7 +162,7 @@ export default function ResourceCenter({
         resources
       })
       setBindings(next)
-      onClose()
+      onClose(remove ? undefined : id)
       reset()
       setError('')
     } catch (e) {
@@ -182,38 +173,16 @@ export default function ResourceCenter({
   }
   const changed =
     pinned && online && (pinned.updated !== current.updated || pinned.version !== current.version)
-  function open(graph: boolean) {
-    onOpenPage()
-    openResourceCenter(graph)
-  }
   return (
-    <Dialog
-      open
-      onOpenChange={(value) => {
-        if (!value && !busy) {
-          onClose()
-        }
-      }}
-    >
-      <DialogContent scrollable className="max-h-[88vh] sm:max-w-4xl">
-        <DialogHeader>
-          <DialogTitle className="flex items-center">
-            <BookOpen className="mr-2 size-4" />
-            {t('projectTeam.globalCatalog', 'Global library')}
-          </DialogTitle>
-          <DialogDescription className="break-all">{target.path}</DialogDescription>
-        </DialogHeader>
-        <div className="flex items-center gap-2">
-          <Search className="size-4 text-muted-foreground" />
-          <Input
-            value={query}
-            onChange={(e) => {
-              search(e.target.value)
-              reset()
-            }}
-            placeholder={t('projectTeam.searchLibrary', 'Search names, descriptions and tags')}
-            disabled={busy}
-          />
+    <ProjectResourceLayout
+      title={t('projectTeam.globalCatalog', 'Global library')}
+      target={target}
+      busy={busy}
+      onBack={() => onClose()}
+      error={error}
+      actions={
+        <>
+          {' '}
           <Button
             size="sm"
             variant="outline"
@@ -229,46 +198,83 @@ export default function ResourceCenter({
             <RefreshCw className="size-3.5" />
             {t('projectTeam.reload', 'Refresh')}
           </Button>
-        </div>
-        {offline && (
-          <p className="text-xs text-muted-foreground">
-            {t(
-              'projectTeam.offline',
-              'All-in-One is unavailable on this desktop. Saved project snapshots are still available.'
-            )}
-          </p>
-        )}
-        <div className="flex flex-wrap gap-1">
-          {Object.entries(names)
-            .filter(
-              ([key]) =>
-                key === 'all' || (key === 'bound' && target) || all.some((i) => i.kind === key)
-            )
-            .map(([key, label]) => (
-              <Button
-                size="sm"
-                variant={key === kind ? 'secondary' : 'ghost'}
-                key={key}
-                disabled={busy}
-                onClick={() => {
-                  filter(key)
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={busy}
+            onClick={() => openResourceCenter(true)}
+          >
+            {t('projectTeam.graph', 'Resource graph')}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={() => openResourceCenter(false)}
+          >
+            {t('projectTeam.openManager', 'Manage resources')}
+          </Button>
+        </>
+      }
+      sidebar={
+        <>
+          <div className="space-y-2 border-b p-3">
+            <div className="flex items-center gap-2">
+              {' '}
+              <Search className="size-4 text-muted-foreground" />
+              <Input
+                aria-label={t('projectTeam.searchLibrary', 'Search names, descriptions and tags')}
+                value={query}
+                onChange={(e) => {
+                  search(e.target.value)
                   reset()
                 }}
-              >
-                {label}{' '}
-                {key === 'all'
-                  ? all.length
-                  : key === 'bound'
-                    ? links.length
-                    : all.filter((x) => x.kind === key).length}
-              </Button>
-            ))}
-        </div>
-        <div className="grid min-h-0 grid-cols-1 overflow-hidden rounded-lg border sm:grid-cols-[38%_62%]">
-          <div className="h-40 overflow-y-auto border-r p-1 scrollbar-sleek sm:h-[40vh]">
+                placeholder={t('projectTeam.searchLibrary', 'Search names, descriptions and tags')}
+                disabled={busy}
+              />
+            </div>
+            {offline && (
+              <p className="text-xs text-muted-foreground">
+                {t(
+                  'projectTeam.offline',
+                  'All-in-One is unavailable on this desktop. Saved project snapshots are still available.'
+                )}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-1">
+              {Object.entries(names)
+                .filter(
+                  ([key]) =>
+                    key === 'all' || (key === 'bound' && target) || all.some((i) => i.kind === key)
+                )
+                .map(([key, label]) => (
+                  <Button
+                    size="xs"
+                    variant={key === kind ? 'secondary' : 'ghost'}
+                    key={key}
+                    aria-pressed={key === kind}
+                    disabled={busy}
+                    onClick={() => {
+                      filter(key)
+                      reset()
+                    }}
+                  >
+                    {label}{' '}
+                    {key === 'all'
+                      ? all.length
+                      : key === 'bound'
+                        ? links.length
+                        : all.filter((x) => x.kind === key).length}
+                  </Button>
+                ))}
+            </div>
+          </div>
+          <div className="flex-1 p-2">
+            {' '}
             {rows.map((item) => (
               <Button
                 key={item.id}
+                aria-pressed={id === item.id}
                 variant={item.id === id ? 'secondary' : 'ghost'}
                 disabled={busy}
                 className="h-auto w-full justify-start text-left"
@@ -294,90 +300,82 @@ export default function ResourceCenter({
               </p>
             )}
           </div>
-          <div className="h-52 space-y-3 overflow-y-auto p-4 scrollbar-sleek sm:h-[40vh]">
-            {current && (
-              <>
-                <div className="break-words font-medium">{current.name}</div>
-                <div className="text-xs text-muted-foreground">
-                  {names[current.kind]} · {shown?.version} {shown?.updated?.slice(0, 10)}{' '}
-                  {pinned && !latest && t('projectTeam.snapshot', 'Saved snapshot')}
-                </div>
-                {changed && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() => {
-                      show(undefined)
-                      setLatest(!latest)
-                    }}
-                  >
-                    {latest
-                      ? t('projectTeam.snapshot', 'Saved snapshot')
-                      : t('projectTeam.showUpdate', 'Preview newer version')}
-                  </Button>
-                )}
-                {previewError && (
-                  <p role="alert" className="text-sm text-destructive">
-                    {previewError}
-                  </p>
-                )}
-                {shown?.truncated && (
-                  <p className="text-xs text-muted-foreground">
-                    {t('projectTeam.partial', 'Only the first 12,000 characters will be saved.')}
-                  </p>
-                )}
-                <div className="whitespace-pre-wrap break-words text-sm leading-relaxed">
-                  {shown?.text ?? current.description}
-                </div>
-              </>
+        </>
+      }
+      footer={
+        <>
+          {' '}
+          {target && (
+            <p className="min-w-0 flex-[1_1_20rem] text-xs text-muted-foreground">
+              {t(
+                'projectTeam.bindHelp',
+                'Binding copies the preview text to this project’s host. All its teams share the snapshot. No attachments are copied or workflows started.'
+              )}{' '}
+              {bindings?.resources.length ?? 0}/16 ·{' '}
+              {bindings?.resources.reduce((n, x) => n + x.text.length, 0) ?? 0}/32000
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2 text-foreground">
+            {' '}
+            {target && pinned && (
+              <Button variant="outline" disabled={busy} onClick={() => void save(true)}>
+                {t('projectTeam.unbind', 'Unbind')}
+              </Button>
+            )}
+            {target && (!pinned || latest) && (
+              <Button
+                disabled={busy || !bindings || !shown || loading || !online}
+                onClick={() => void save(false)}
+              >
+                {latest
+                  ? t('projectTeam.replace', 'Update snapshot')
+                  : t('projectTeam.bind', 'Bind to project')}
+              </Button>
             )}
           </div>
-        </div>
-        {target && (
-          <p className="text-xs text-muted-foreground">
-            {t(
-              'projectTeam.bindHelp',
-              'Binding copies the preview text to this project’s host. All its teams share the snapshot. No attachments are copied or workflows started.'
-            )}{' '}
-            {bindings?.resources.length ?? 0}/16 ·{' '}
-            {bindings?.resources.reduce((n, x) => n + x.text.length, 0) ?? 0}/32000
-          </p>
+        </>
+      }
+    >
+      <article key={id} className="mx-auto w-full max-w-4xl space-y-3">
+        {' '}
+        {current && (
+          <>
+            <div className="break-words text-lg font-semibold">{current.name}</div>
+            <div className="text-xs text-muted-foreground">
+              {names[current.kind]} · {shown?.version} {shown?.updated?.slice(0, 10)}{' '}
+              {pinned && !latest && t('projectTeam.snapshot', 'Saved snapshot')}
+            </div>
+            {changed && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  show(undefined)
+                  setLatest(!latest)
+                }}
+              >
+                {latest
+                  ? t('projectTeam.snapshot', 'Saved snapshot')
+                  : t('projectTeam.showUpdate', 'Preview newer version')}
+              </Button>
+            )}
+            {previewError && (
+              <p role="alert" className="text-sm text-destructive">
+                {previewError}
+              </p>
+            )}
+            {shown?.truncated && (
+              <p className="text-xs text-muted-foreground">
+                {t('projectTeam.partial', 'Only the first 12,000 characters will be saved.')}
+              </p>
+            )}
+            <div className="whitespace-pre-wrap break-words border-t pt-4 text-sm leading-relaxed">
+              {shown?.text ?? current.description}
+            </div>
+          </>
         )}
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
-        <DialogFooter>
-          {target && (
-            <Button variant="ghost" disabled={busy} onClick={onClose}>
-              {t('projectTeam.backProject', 'Back to project')}
-            </Button>
-          )}
-          <Button variant="ghost" disabled={busy} onClick={() => open(true)}>
-            {t('projectTeam.graph', 'Resource graph')}
-          </Button>
-          <Button variant="outline" disabled={busy} onClick={() => open(false)}>
-            {t('projectTeam.openManager', 'Manage resources')}
-          </Button>
-          {target && pinned && (
-            <Button variant="outline" disabled={busy} onClick={() => void save(true)}>
-              {t('projectTeam.unbind', 'Unbind')}
-            </Button>
-          )}
-          {target && (!pinned || latest) && (
-            <Button
-              disabled={busy || !bindings || !shown || loading || !online}
-              onClick={() => void save(false)}
-            >
-              {latest
-                ? t('projectTeam.replace', 'Update snapshot')
-                : t('projectTeam.bind', 'Bind to project')}
-            </Button>
-          )}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      </article>
+    </ProjectResourceLayout>
   )
 }

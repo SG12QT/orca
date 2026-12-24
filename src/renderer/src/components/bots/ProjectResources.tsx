@@ -2,15 +2,8 @@ import { useEffect, useState } from 'react'
 import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
 import { BookOpen, Files, Plus, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  DialogHeader,
-  DialogFooter,
-  DialogDescription
-} from '@/components/ui/dialog'
-import { Editor, type Draft } from './ProjectResourceEditor'
+import { ProjectResourceLayout } from './ProjectResourceLayout'
+import { Editor, useProjectResourceDraft, type Draft } from './ProjectResourceEditor'
 import { useTranslate } from '@/i18n/use-translate'
 import { readProjectBindings } from './read-project-bindings'
 import { callBotRpc } from '@/lib/bot-hosts'
@@ -26,23 +19,6 @@ import ResourceCenter from './ResourceCenter'
 
 const rpc = 'bots.project.resources'
 const isLocal = (ref: ResourceReference) => /^[a-z]+:project-local-/.test(ref.id)
-function Memory({ target, onSaved }: { target: TeamTarget; onSaved: () => void }) {
-  const room = useBotGroups(true).find(
-    (g) =>
-      g.hostId === target.hostId &&
-      g.teamWorkspace &&
-      getRepoIdFromWorktreeId(g.teamWorkspace.id) === getRepoIdFromWorktreeId(target.id)
-  )
-  const roster = useBots(true, 'roster')
-  if (!room) {
-    return null
-  }
-  const bots = roster.filter(
-    (bot) => bot.hostId === target.hostId && room.members.some((m) => m.botId === bot.id)
-  )
-  return <ProjectContextDialog group={room} bots={bots} onSaved={onSaved} />
-}
-
 export default function ProjectResources({
   target,
   onClose
@@ -53,7 +29,15 @@ export default function ProjectResources({
   const t = useTranslate()
   const [data, setData] = useState<ProjectBindings>()
   const [selected, select] = useState('')
-  const [draft, edit] = useState<Draft>()
+  const { draft, edit, revision } = useProjectResourceDraft(target, data?.revision)
+  const [memory, showMemory] = useState(false)
+  const room = useBotGroups(true).find(
+    (g) =>
+      g.hostId === target.hostId &&
+      g.teamWorkspace &&
+      getRepoIdFromWorktreeId(g.teamWorkspace.id) === getRepoIdFromWorktreeId(target.id)
+  )
+  const roster = useBots(!!room, 'roster')
   const [catalog, browse] = useState<string>()
   const [error, fail] = useState('')
   const [busy, saving] = useState(false)
@@ -132,7 +116,7 @@ export default function ProjectResources({
       const result = await callBotRpc<ProjectBindings>(target, rpc, {
         action: 'save',
         workspaceId: target.id,
-        revision: data.revision,
+        revision: revision ?? data.revision,
         resources
       })
       setData(result)
@@ -152,216 +136,258 @@ export default function ProjectResources({
         target={target}
         initialId={catalog}
         initialBindings={data}
-        onOpenPage={onClose}
-        onClose={() => {
+        onClose={(boundId) => {
+          if (boundId) {
+            select(boundId)
+          }
           setData(undefined)
           browse(undefined)
         }}
       />
     )
   }
+  const title = t('projectTeam.resources', 'Project resources')
+  if (memory && room) {
+    const bots = roster.filter(
+      (bot) => bot.hostId === target.hostId && room.members.some((m) => m.botId === bot.id)
+    )
+    return (
+      <ProjectResourceLayout title={title} target={target}>
+        <ProjectContextDialog
+          key={room.id}
+          group={room}
+          bots={bots}
+          onBack={() => showMemory(false)}
+          onSaved={() => {
+            showMemory(false)
+            retry()
+          }}
+        />
+      </ProjectResourceLayout>
+    )
+  }
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open && !busy && !draft) {
-          onClose()
-        }
-      }}
-    >
-      <DialogContent data-project-resources="" scrollable className="max-h-[88vh] sm:max-w-3xl">
-        <DialogHeader>
-          <DialogTitle className="flex items-center">
-            <BookOpen className="mr-2 size-4" />
-            {t('projectTeam.resources', 'Project resources')}
-          </DialogTitle>
-          <DialogDescription className="break-all">{target.path}</DialogDescription>
-        </DialogHeader>
-        {draft ? (
-          <Editor draft={draft} edit={edit} busy={busy} types={types} />
-        ) : (
+    <ProjectResourceLayout
+      title={title}
+      target={target}
+      onBack={draft ? undefined : onClose}
+      busy={busy}
+      error={error}
+      actions={
+        (!draft || (!data && error)) && (
           <>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="mr-auto text-sm font-medium">
-                {t('projectTeam.scopeAll', 'Added to this project')} {data ? items.length : '…'}
-              </span>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              aria-label={t('projectTeam.reload', 'Refresh')}
+              disabled={busy}
+              onClick={retry}
+            >
+              <RefreshCw className="size-3.5" />
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!data || busy || items.length >= 16}
+              onClick={() => {
+                ask(false)
+                edit({ name: '', text: '', kind: 'knowledge' })
+              }}
+            >
+              <Plus className="size-3.5" />
+              {t('projectTeam.newPrivate', 'New project resource')}
+            </Button>
+            {desktop && (
               <Button
-                variant="ghost"
-                size="icon-xs"
-                aria-label={t('projectTeam.reload', 'Refresh')}
-                disabled={busy}
-                onClick={retry}
-              >
-                <RefreshCw className="size-3.5" />
-              </Button>
-              <Button
-                variant="outline"
                 size="sm"
                 disabled={!data || busy || items.length >= 16}
-                onClick={() => {
-                  ask(false)
-                  edit({ name: '', text: '', kind: 'knowledge' })
-                }}
+                data-project-browse=""
+                onClick={() => browse('')}
               >
-                <Plus className="size-3.5" />
-                {t('projectTeam.newPrivate', 'New project resource')}
+                <Files className="size-3.5" />
+                {t('projectTeam.fromLibrary', 'Add from library')}
               </Button>
-              {desktop && (
+            )}
+          </>
+        )
+      }
+      sidebar={
+        current && (
+          <>
+            <div className="flex items-center justify-between px-4 py-3 text-xs font-medium text-muted-foreground">
+              {t('projectTeam.scopeAll', 'Added to this project')}
+              <span>{items.length}</span>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2 scrollbar-sleek">
+              {' '}
+              {items.map((ref) => (
                 <Button
-                  size="sm"
-                  disabled={!data || busy || items.length >= 16}
-                  data-project-browse=""
-                  onClick={() => browse('')}
+                  key={ref.id}
+                  disabled={busy || !!draft}
+                  aria-pressed={ref.id === current.id}
+                  variant={ref.id === current.id ? 'secondary' : 'ghost'}
+                  className="h-auto w-full justify-start text-left"
+                  onClick={() => {
+                    ask(false)
+                    select(ref.id)
+                  }}
                 >
-                  <Files className="size-3.5" />
-                  {t('projectTeam.fromLibrary', 'Add from library')}
+                  <span className="min-w-0 py-1">
+                    <span className="block truncate">{ref.name}</span>
+                    <span className="text-xs font-normal text-muted-foreground">
+                      {types[ref.id.split(':')[0]] ?? ref.id.split(':')[0]} ·{' '}
+                      {isLocal(ref)
+                        ? t('projectTeam.localOnly', 'Project only')
+                        : t('projectTeam.fromGlobal', 'Global snapshot')}
+                    </span>
+                  </span>
+                </Button>
+              ))}
+            </div>
+          </>
+        )
+      }
+      footer={
+        data && (
+          <>
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="tabular-nums">
+                {items.length}/16 · {used}/32000
+              </span>
+              {room && !draft && (
+                <Button variant="ghost" size="xs" disabled={busy} onClick={() => showMemory(true)}>
+                  <BookOpen className="size-3.5" />
+                  {t('projectTeam.context', 'Skills and memory')}
                 </Button>
               )}
             </div>
-            {data && !current && (
-              <div
-                data-project-empty=""
-                className="flex flex-col items-center gap-2 rounded-lg border border-dashed px-6 py-12 text-center"
-              >
-                <BookOpen className="mb-1 size-6 text-muted-foreground" />
-                <p className="text-sm font-medium">
-                  {t('projectTeam.noResources', 'No resources in this project yet')}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {desktop
-                    ? t(
-                        'projectTeam.emptyHint',
-                        'Add a snapshot from the global library or write a resource just for this project.'
-                      )
-                    : t(
-                        'projectTeam.localHint',
-                        'Text is shared with the teams in this project only. It is not published to the global library.'
-                      )}
-                </p>
-              </div>
-            )}
-            {current && (
-              <div className="grid min-h-0 overflow-hidden rounded-lg border sm:grid-cols-[38%_62%]">
-                <div className="max-h-40 overflow-y-auto border-r p-1 scrollbar-sleek sm:max-h-[42vh]">
-                  {items.map((ref) => (
-                    <Button
-                      key={ref.id}
-                      disabled={busy}
-                      variant={ref.id === current.id ? 'secondary' : 'ghost'}
-                      className="h-auto w-full justify-start text-left"
-                      onClick={() => {
-                        ask(false)
-                        select(ref.id)
-                      }}
-                    >
-                      <span className="min-w-0 py-1">
-                        <span className="block truncate">{ref.name}</span>
-                        <span className="text-xs font-normal text-muted-foreground">
-                          {types[ref.id.split(':')[0]] ?? ref.id.split(':')[0]} ·{' '}
-                          {isLocal(ref)
-                            ? t('projectTeam.localOnly', 'Project only')
-                            : t('projectTeam.fromGlobal', 'Global snapshot')}
-                        </span>
-                      </span>
-                    </Button>
-                  ))}
-                </div>
-                <div className="max-h-[42vh] space-y-3 overflow-y-auto p-4 scrollbar-sleek">
-                  <p className="break-words font-medium">{current.name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {current.version} · {current.updated.slice(0, 10)}
-                  </p>
-                  {current.truncated && (
-                    <p className="text-xs text-muted-foreground">
-                      {t('projectTeam.partial', 'Only the first 12,000 characters will be saved.')}
-                    </p>
-                  )}
-                  <p className="whitespace-pre-wrap break-words text-sm">{current.text}</p>
-                </div>
-              </div>
-            )}
-            {data && (
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span>
-                  {items.length}/16 · {used}/32000
-                </span>
-                <Memory target={target} onSaved={retry} />
-              </div>
-            )}
-          </>
-        )}
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
-        <DialogFooter>
-          {draft ? (
-            <>
-              <Button
-                variant="ghost"
-                disabled={busy}
-                onClick={() => {
-                  edit(undefined)
-                  fail('')
-                }}
-              >
-                {t('projectTeam.discardLocal', 'Discard')}
-              </Button>
-              <Button
-                disabled={busy || !draft.name.trim() || !draft.text.trim()}
-                onClick={() => void save(draft)}
-              >
-                {t('projectTeam.saveLocal', 'Save to project')}
-              </Button>
-            </>
-          ) : (
-            current && (
-              <>
-                {isLocal(current) ? (
+            <div className="flex flex-wrap items-center gap-2 text-foreground">
+              {draft ? (
+                <>
                   <Button
-                    variant="outline"
+                    variant="ghost"
                     disabled={busy}
                     onClick={() => {
-                      ask(false)
-                      edit({
-                        id: current.id,
-                        kind: current.id.split(':')[0],
-                        name: current.name,
-                        text: current.text
-                      })
+                      edit(undefined)
+                      fail('')
                     }}
                   >
-                    {t('projectTeam.editLocal', 'Edit')}
-                  </Button>
-                ) : (
-                  desktop && (
-                    <Button variant="outline" disabled={busy} onClick={() => browse(current.id)}>
-                      {t('projectTeam.checkVersion', 'Check for updates')}
-                    </Button>
-                  )
-                )}
-                {confirm && (
-                  <Button variant="ghost" disabled={busy} onClick={() => ask(false)}>
                     {t('projectTeam.discardLocal', 'Discard')}
                   </Button>
-                )}
-                <Button
-                  variant={confirm ? 'destructive' : 'outline'}
-                  disabled={busy}
-                  onClick={() => (confirm ? void save() : ask(true))}
-                >
-                  {confirm
-                    ? t('projectTeam.confirmRemove', 'Confirm removal')
-                    : isLocal(current)
-                      ? t('projectTeam.deleteLocal', 'Delete resource')
-                      : t('projectTeam.unbind', 'Unbind')}
-                </Button>
-              </>
-            )
+                  <Button
+                    disabled={!data || busy || !draft.name.trim() || !draft.text.trim()}
+                    onClick={() => void save(draft)}
+                  >
+                    {t('projectTeam.saveLocal', 'Save to project')}
+                  </Button>
+                </>
+              ) : (
+                current && (
+                  <>
+                    {isLocal(current) ? (
+                      <Button
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() => {
+                          ask(false)
+                          edit({
+                            id: current.id,
+                            kind: current.id.split(':')[0],
+                            name: current.name,
+                            text: current.text
+                          })
+                        }}
+                      >
+                        {t('projectTeam.editLocal', 'Edit')}
+                      </Button>
+                    ) : (
+                      desktop && (
+                        <Button
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => browse(current.id)}
+                        >
+                          {t('projectTeam.checkVersion', 'Check for updates')}
+                        </Button>
+                      )
+                    )}
+                    {confirm && (
+                      <Button variant="ghost" disabled={busy} onClick={() => ask(false)}>
+                        {t('projectTeam.discardLocal', 'Discard')}
+                      </Button>
+                    )}
+                    <Button
+                      variant={confirm ? 'destructive' : 'outline'}
+                      disabled={busy}
+                      onClick={() => (confirm ? void save() : ask(true))}
+                    >
+                      {confirm
+                        ? t('projectTeam.confirmRemove', 'Confirm removal')
+                        : isLocal(current)
+                          ? t('projectTeam.deleteLocal', 'Delete resource')
+                          : t('projectTeam.unbind', 'Unbind')}
+                    </Button>
+                  </>
+                )
+              )}
+            </div>
+          </>
+        )
+      }
+    >
+      {!data && !error && (
+        <p role="status" className="m-auto text-sm text-muted-foreground">
+          {t('projectTeam.loadingLibrary', 'Loading…')}
+        </p>
+      )}
+      {draft ? (
+        <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-4">
+          <Editor draft={draft} edit={edit} busy={busy} types={types} />
+        </div>
+      ) : (
+        <>
+          {data && !current && (
+            <div
+              data-project-empty=""
+              className="flex flex-col items-center m-auto max-w-md gap-2 px-6 py-12 text-center"
+            >
+              <BookOpen className="mb-1 size-6 text-muted-foreground" />
+              <p className="text-sm font-medium">
+                {t('projectTeam.noResources', 'No resources in this project yet')}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {desktop
+                  ? t(
+                      'projectTeam.emptyHint',
+                      'Add a snapshot from the global library or write a resource just for this project.'
+                    )
+                  : t(
+                      'projectTeam.localHint',
+                      'Text is shared with the teams in this project only. It is not published to the global library.'
+                    )}
+              </p>
+            </div>
           )}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+
+          {current && (
+            <article key={current.id} className="mx-auto w-full max-w-4xl space-y-3">
+              {' '}
+              <p className="break-words text-lg font-semibold">{current.name}</p>
+              <p className="text-xs text-muted-foreground">
+                {current.version} · {current.updated.slice(0, 10)}
+              </p>
+              {current.truncated && (
+                <p className="text-xs text-muted-foreground">
+                  {t('projectTeam.partial', 'Only the first 12,000 characters will be saved.')}
+                </p>
+              )}
+              <p className="whitespace-pre-wrap break-words border-t pt-4 text-sm leading-relaxed">
+                {current.text}
+              </p>
+            </article>
+          )}
+        </>
+      )}
+    </ProjectResourceLayout>
   )
 }

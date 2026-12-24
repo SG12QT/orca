@@ -1,4 +1,15 @@
-import { createContext, lazy, Suspense, useContext, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  lazy,
+  useCallback,
+  Suspense,
+  useContext,
+  useState,
+  type ReactNode
+} from 'react'
+import { useAppStore } from '@/store/index'
+import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
+import { CLOSE_WORKSPACE_BOARD_EVENT } from '@/components/sidebar/workspace-board/surface/useWorkspaceBoardPanel'
 import { Users } from 'lucide-react'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
@@ -19,17 +30,29 @@ export type TeamTarget = {
 }
 
 const TeamDialog = lazy(() => import('./ProjectTeamDialog'))
-const Resources = lazy(() => import('./ProjectResources'))
 const Derive = lazy(() => import('./DeriveProjectBot'))
 export const TeamMenu = createContext<((target: TeamTarget) => void) | null>(null)
 
 // The menu portal closes on selection. Keep the dialog outside its virtualized row.
 export function ProjectTeamProvider({ children }: { children: ReactNode }) {
   const [target, setTarget] = useState<TeamTarget | null>(null)
-  const Panel =
-    target?.view === 'resources' ? Resources : target?.view === 'derive' ? Derive : TeamDialog
+  const open = useCallback((next: TeamTarget) => {
+    if (next.view !== 'resources') {
+      setTarget(next)
+      return
+    }
+    navigateFromRail(() => {
+      const state = useAppStore.getState()
+      if (state.activeView === 'settings') {
+        state.closeSettingsPage()
+      }
+      window.dispatchEvent(new Event(CLOSE_WORKSPACE_BOARD_EVENT))
+      state.openProjectResources(next)
+    })
+  }, [])
+  const Panel = target?.view === 'derive' ? Derive : TeamDialog
   return (
-    <TeamMenu.Provider value={setTarget}>
+    <TeamMenu.Provider value={open}>
       {children}
       {target && (
         <Suspense fallback={null}>

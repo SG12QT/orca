@@ -17,6 +17,10 @@ export function applyWorktreeNavViewEntry(entry: WorktreeNavHistoryViewEntry): v
     useAppStore.getState().setActiveView(entry)
     return
   }
+  if (typeof entry === 'object' && entry.kind === 'project-resources') {
+    useAppStore.setState({ activeView: 'projectResources', projectResourceTarget: entry.target })
+    return
+  }
   if (typeof entry === 'object' && entry.kind === 'automations-page') {
     // Why: the page owns its sub-page state; it applies this request and clears it.
     useAppStore.setState({

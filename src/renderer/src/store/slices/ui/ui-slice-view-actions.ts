@@ -98,6 +98,24 @@ export function createUiViewActions(set: UISliceSet, get: UISliceGet): Partial<U
       set((state) => ({
         activeView: state.previousViewBeforeSpace
       })),
+    projectResourceTarget: null,
+    previousViewBeforeProjectResources: 'terminal',
+    openProjectResources: (target) => {
+      get().recordViewVisit({ kind: 'project-resources', target })
+      set((state) => ({
+        activeView: 'projectResources',
+        projectResourceTarget: target,
+        previousViewBeforeProjectResources:
+          state.activeView === 'projectResources'
+            ? state.previousViewBeforeProjectResources
+            : state.activeView
+      }))
+    },
+    closeProjectResources: () =>
+      set((state) => ({
+        activeView: state.previousViewBeforeProjectResources,
+        worktreeNavHistoryIndex: rewindHistoryIndexPastView(state, 'projectResources')
+      })),
     previousViewBeforeResourceCenter: 'terminal',
     resourceCenterRequest: null,
     openResourceCenterPage: (graph) => {

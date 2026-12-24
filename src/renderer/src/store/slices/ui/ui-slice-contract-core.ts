@@ -22,6 +22,13 @@ import type {
   AutomationsPageVisitMode
 } from './automations-page-location'
 
+export type ProjectResourceTarget = {
+  id: string
+  path: string
+  hostId: ExecutionHostId
+  repoId?: string
+}
+
 /** Open an automation (runId null) or one of its runs once its host's list has loaded. */
 export type PendingAutomationRunNavigation = {
   automationId: string
@@ -145,6 +152,7 @@ export type UiViewHistory =
   | 'space'
   | 'skills'
   | 'resourceCenter'
+  | 'projectResources'
   | 'plugins'
   | 'artifacts'
   | 'mobile'
@@ -193,6 +201,10 @@ export type UISliceCore = {
   previousViewBeforeActivity: Exclude<UiViewHistory, 'activity'>
   previousViewBeforeAutomations: Exclude<UiViewHistory, 'automations'>
   previousViewBeforeSpace: Exclude<UiViewHistory, 'space'>
+  previousViewBeforeProjectResources: Exclude<UiViewHistory, 'projectResources'>
+  projectResourceTarget: ProjectResourceTarget | null
+  openProjectResources: (target: ProjectResourceTarget) => void
+  closeProjectResources: () => void
   previousViewBeforeResourceCenter: Exclude<UiViewHistory, 'resourceCenter'>
   resourceCenterRequest: { graph: boolean } | null
   openResourceCenterPage: (graph?: boolean) => void
