@@ -47,6 +47,7 @@ import { selectBotsEnabled } from '@/lib/bots-enabled'
 import { selectActivityInboxEnabled } from '@/lib/activity-center-enabled'
 import { WorktreeCardsIntroNotice } from './workspace-card/template/WorktreeCardsIntroNotice'
 import {
+  selectAppRailVisible,
   selectRailPageHidesWorkspaceList,
   selectWorkspaceListOpen,
   WORKSPACE_LIST_REGION_ID
@@ -70,6 +71,7 @@ function Sidebar(props: SidebarProps): React.JSX.Element {
   // Why the saved choice: a rail page only hides the rows (zero width, inert), so their drafts, open dialogs, sort
   // session and smart-sort latch survive the visit; only the user's own collapse unmounts them.
   const rowsMounted = useAppStoreKey('sidebarOpen')
+  const railVisible = useAppStore(selectAppRailVisible)
   const hiddenByRailPage = useAppStore(selectRailPageHidesWorkspaceList)
   useRailPageListFocusRelease(hiddenByRailPage)
   const { setAgentDashboardDrawerOpen, fetchAllWorktrees } = appStoreActions
@@ -192,13 +194,16 @@ function Sidebar(props: SidebarProps): React.JSX.Element {
       </SidebarBotsSplit>
     ) : null
   const bellBySearch = !setScoped && !sectionsVisible.projects && !activityInbox
+  const activityTargets = {
+    activityBadgeTarget: setAgentBadgeTarget,
+    activityTooltipTarget: setAgentBadgeTooltipTarget,
+    onWorkspaceBoardMenuOpenChange: setWorkspaceBoardMenuOpen
+  }
   const header = (
     <SidebarHeader
       hideActivityBell={bellBySearch}
       activityInbox={activityInbox}
-      activityBadgeTarget={setAgentBadgeTarget}
-      activityTooltipTarget={setAgentBadgeTooltipTarget}
-      onWorkspaceBoardMenuOpenChange={setWorkspaceBoardMenuOpen}
+      {...activityTargets}
       activityOptionsTarget={setAgentOptionsTarget}
       activityCountTarget={setActivityCountTarget}
       collapsible={botsShown}
@@ -348,18 +353,13 @@ function Sidebar(props: SidebarProps): React.JSX.Element {
                       {!rowsMounted || (activityInbox && sidebarBody === 'agents') ? null : (
                         <SidebarNav
                           searchAccessory={
-                            bellBySearch ? (
-                              <SidebarHeader
-                                activityOnly
-                                activityBadgeTarget={setAgentBadgeTarget}
-                                activityTooltipTarget={setAgentBadgeTooltipTarget}
-                                onWorkspaceBoardMenuOpenChange={setWorkspaceBoardMenuOpen}
-                              />
-                            ) : null
+                            <>
+                              {!railVisible && !setScoped && <ResourceLauncher tabStop />}
+                              {bellBySearch && <SidebarHeader activityOnly {...activityTargets} />}
+                            </>
                           }
                         />
                       )}
-                      {rowsMounted && <ResourceLauncher onOpen={closeWorkspaceBoard} />}
                       {sectionOrder.map((section) =>
                         rowsMounted || section === 'threads' ? sections[section] : null
                       )}

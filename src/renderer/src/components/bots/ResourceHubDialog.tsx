@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { BookOpen } from 'lucide-react'
 import { HUB_PARTITION, resourceHubUrl } from '../../../../shared/bots/resource-hub'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
@@ -83,10 +82,7 @@ export default function ResourceHubDialog({
         onPointerDownOutside={(e) => e.preventDefault()}
         className="flex h-[92vh] w-[96vw] flex-col overflow-hidden sm:max-w-[96vw]"
       >
-        <div className="flex h-12 shrink-0 items-center gap-2 border-b px-5">
-          <BookOpen className="size-4" />
-          <DialogTitle>{title}</DialogTitle>
-        </div>
+        <DialogTitle className="sr-only">{title}</DialogTitle>
         <div className="relative min-h-0 flex-1">
           {mount && (
             <webview

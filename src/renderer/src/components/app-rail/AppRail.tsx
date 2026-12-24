@@ -25,6 +25,8 @@ import {
   selectRailListState,
   selectRevealCurrentShown
 } from './app-rail-list-state'
+import { ResourceLauncher } from '../bots/ResourceLauncher'
+import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import { ActivityRailButton } from './ActivityRailButton'
 import { RevealCurrentRailButton } from './RevealCurrentRailButton'
 import { WorkspaceBoardRailButton } from './WorkspaceBoardRailButton'
@@ -41,7 +43,7 @@ import {
 import { AppRailMoreMenu, useAppRailSlotCapacity } from './AppRailMoreMenu'
 import { AppRailCustomizeMenu, type AppRailCustomizeRow } from './AppRailCustomizeMenu'
 import { AppRailAccountMenu } from './AppRailAccountMenu'
-import { partitionAppRail } from './app-rail-overflow'
+import { fixedRailItems, partitionAppRail } from './app-rail-overflow'
 import { railItemOwningFocus } from './app-rail-focus-ownership'
 import { useWorkspaceListRegionPresent } from './workspace-list-region-presence'
 import {
@@ -135,23 +137,19 @@ export function AppRail({
   const revealCurrentShown = workspacesActive && listVisible
   // The board is a drawer off the Workspaces list, so its toggle shows under the same condition.
   const workspaceBoardShown = revealCurrentShown && workspaceBoardAvailable
-  const fixedExtraSlots =
-    (activityInbox ? 1 : 0) + (revealCurrentShown ? 1 : 0) + (workspaceBoardShown ? 1 : 0)
-  const partition = partitionAppRail(
-    shownDestinations.length,
-    Math.max(0, capacity - fixedExtraSlots)
-  )
+  const resources = !isPairedWebClientWindow()
+  const fixed = fixedRailItems(resources, activityInbox, revealCurrentShown, workspaceBoardShown)
+  const partition = partitionAppRail(shownDestinations.length, capacity - fixed.slots)
   const railDestinations = shownDestinations.slice(0, partition.shownDestinations)
   const foldedDestinations = shownDestinations.slice(partition.shownDestinations)
   const destinationActive = (id: AppRailDestinationId): boolean => id === currentDestination
 
   const renderedItems: AppRailItemId[] = [
     'workspaces',
-    ...(activityInbox ? (['activity'] as const) : []),
+    ...fixed.leading,
     ...railDestinations,
     partition.more ? 'more' : 'customize',
-    ...(revealCurrentShown ? (['revealCurrent'] as const) : []),
-    ...(workspaceBoardShown ? (['workspaceBoard'] as const) : []),
+    ...fixed.trailing,
     'account'
   ]
   const shownCurrentDestination =
@@ -376,6 +374,7 @@ export function AppRail({
               }
             />
           </RailItem>
+          {resources && <ResourceLauncher tabStop={tabStopItem === 'resourceCenter'} />}
           {activityInbox ? (
             <ActivityRailButton
               active={activityActive}

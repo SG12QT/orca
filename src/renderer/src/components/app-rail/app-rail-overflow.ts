@@ -1,3 +1,29 @@
+import type { AppRailItemId } from './AppRailButton'
+
+/** Keep the same fixed slots in the keyboard order and the overflow calculation. */
+export function fixedRailItems(
+  resources: boolean,
+  activity: boolean,
+  reveal: boolean,
+  board: boolean
+) {
+  const leading: AppRailItemId[] = []
+  const trailing: AppRailItemId[] = []
+  if (resources) {
+    leading.push('resourceCenter')
+  }
+  if (activity) {
+    leading.push('activity')
+  }
+  if (reveal) {
+    trailing.push('revealCurrent')
+  }
+  if (board) {
+    trailing.push('workspaceBoard')
+  }
+  return { leading, trailing, slots: leading.length + trailing.length }
+}
+
 /** One rail button (28px) plus its 14px gap; two groups with 28px between them use exactly one slot per button. */
 export const APP_RAIL_SLOT_PX = 42
 
