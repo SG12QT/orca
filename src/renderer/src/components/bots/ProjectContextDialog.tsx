@@ -26,9 +26,9 @@ import type { BotGroup } from '../../../../shared/bots/bot-group'
 import type { ProjectContextView, TeamContext } from '../../../../shared/bots/project-team-context'
 import { botErrorText } from './bot-presentation'
 
-type Props = { group: BotGroup; bots: readonly Bot[] }
+type Props = { group: BotGroup; bots: readonly Bot[]; onSaved?: () => void }
 type Result = { teamContext?: ProjectContextView }
-export function ProjectContextDialog({ group, bots }: Props) {
+export function ProjectContextDialog({ group, bots, onSaved }: Props) {
   const t = useTranslate()
   const upgrade = t(
     'projectTeam.upgradeContext',
@@ -87,6 +87,7 @@ export function ProjectContextDialog({ group, bots }: Props) {
         teamContext: { botId, value: draft }
       })
       if (result.teamContext) {
+        onSaved?.()
         change('')
       } else {
         setError(upgrade)

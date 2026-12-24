@@ -1,25 +1,33 @@
 import { lazy, Suspense, useState } from 'react'
+import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import { Library } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
-const Center = lazy(() => import('./ResourceCenter'))
-export function ResourceLauncher() {
-  const [open, set] = useState(false)
+const Hub = lazy(() => import('./ResourceHubDialog'))
+export function ResourceLauncher({ onOpen }: { onOpen: () => void }) {
+  const [opened, show] = useState(false)
   const t = useTranslate()
+  if (isPairedWebClientWindow()) {
+    return null
+  }
   return (
     <>
       <Button
         variant="ghost"
         size="xs"
-        className="mx-2 mt-1 h-8 shrink-0 justify-start"
-        onClick={() => set(true)}
+        className="mx-2 my-1 h-8 shrink-0 justify-start"
+        data-resource-launcher=""
+        onClick={() => {
+          onOpen()
+          show(true)
+        }}
       >
-        <Library className="size-4" />
+        <Library className="mr-1 size-4" />
         {t('projectTeam.library', 'Resource center')}
       </Button>
-      {open && (
+      {opened && (
         <Suspense fallback={null}>
-          <Center onClose={() => set(false)} />
+          <Hub onClose={() => show(false)} />
         </Suspense>
       )}
     </>

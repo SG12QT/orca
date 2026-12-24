@@ -19,7 +19,7 @@ export type TeamTarget = {
 }
 
 const TeamDialog = lazy(() => import('./ProjectTeamDialog'))
-const Resources = lazy(() => import('./ResourceCenter'))
+const Resources = lazy(() => import('./ProjectResources'))
 const Derive = lazy(() => import('./DeriveProjectBot'))
 export const TeamMenu = createContext<((target: TeamTarget) => void) | null>(null)
 

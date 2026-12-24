@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { BookOpen, Check, ExternalLink, RefreshCw, Search } from 'lucide-react'
+import { BookOpen, Check, RefreshCw, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -11,6 +11,7 @@ import {
   DialogFooter
 } from '@/components/ui/dialog'
 import { useTranslate } from '@/i18n/use-translate'
+import { readProjectBindings } from './read-project-bindings'
 import { callBotRpc } from '@/lib/bot-hosts'
 import type {
   LibraryItem,
@@ -18,30 +19,35 @@ import type {
   ResourceReference
 } from '../../../../shared/bots/project-resources'
 import { botErrorText } from './bot-presentation'
+import ResourceHubDialog from './ResourceHubDialog'
 import type { TeamTarget } from './ProjectTeamMenu'
 
 const rpc = 'bots.project.resources'
 const desktop = { hostId: 'local' } as const
 export default function ResourceCenter({
   target,
+  initialId = '',
+  initialBindings,
   onClose
 }: {
-  target?: TeamTarget
+  target: TeamTarget
+  initialId?: string
+  initialBindings?: ProjectBindings
   onClose: () => void
 }) {
   const t = useTranslate()
   const [items, setItems] = useState<LibraryItem[]>([])
-  const [bindings, setBindings] = useState<ProjectBindings>()
+  const [bindings, setBindings] = useState<ProjectBindings | undefined>(initialBindings)
   const [loading, setLoading] = useState(true)
   const [offline, setOffline] = useState(false)
   const [error, setError] = useState('')
   const [query, search] = useState('')
   const [kind, filter] = useState('all')
-  const [selected, select] = useState('')
+  const [selected, select] = useState(initialId)
   const [preview, show] = useState<ResourceReference>()
   const [busy, setBusy] = useState(false)
   const [reload, refresh] = useState(0)
-  const links = bindings?.resources ?? []
+  const links = bindings?.resources.filter((ref) => !ref.id.includes(':project-local-')) ?? []
   const names: Record<string, string> = {
     all: t('projectTeam.allResources', 'All resources'),
     bound: t('projectTeam.bound', 'Bound'),
@@ -54,6 +60,7 @@ export default function ResourceCenter({
   }
   useEffect(() => {
     let live = true
+    const request = new AbortController()
     void callBotRpc<{ items: LibraryItem[] }>(desktop, rpc, { action: 'library' })
       .then((data) => {
         if (live) {
@@ -72,8 +79,9 @@ export default function ResourceCenter({
           setLoading(false)
         }
       })
-    if (target) {
-      void callBotRpc<ProjectBindings>(target, rpc, { action: 'read', workspaceId: target.id })
+    if (target && (!initialBindings || reload > 0)) {
+      setBindings(undefined)
+      void readProjectBindings(target, request.signal)
         .then((value) => {
           if (live) {
             setBindings(value)
@@ -87,8 +95,9 @@ export default function ResourceCenter({
     }
     return () => {
       live = false
+      request.abort()
     }
-  }, [target, reload])
+  }, [target, initialBindings, reload])
   const all = [
     ...items,
     ...links
@@ -147,7 +156,7 @@ export default function ResourceCenter({
     if (!target || !bindings || !id || busy) {
       return
     }
-    const resources = links.filter((item) => item.id !== id)
+    const resources = bindings.resources.filter((item) => item.id !== id)
     if (!remove && shown) {
       resources.push(shown)
     }
@@ -160,6 +169,7 @@ export default function ResourceCenter({
         resources
       })
       setBindings(next)
+      onClose()
       reset()
       setError('')
     } catch (e) {
@@ -170,10 +180,21 @@ export default function ResourceCenter({
   }
   const changed =
     pinned && online && (pinned.updated !== current.updated || pinned.version !== current.version)
-  const open = (path: string) =>
-    void window.api.shell
-      .openUrl(`http://127.0.0.1:8100/${path}`)
-      .catch((e: unknown) => setError(botErrorText(e)))
+  const [hub, open] = useState<boolean>()
+  if (hub !== undefined) {
+    return (
+      <ResourceHubDialog
+        graph={hub}
+        onClose={() => {
+          open(undefined)
+          setLoading(true)
+          reset()
+          show(undefined)
+          refresh((n) => n + 1)
+        }}
+      />
+    )
+  }
   return (
     <Dialog
       open
@@ -186,19 +207,10 @@ export default function ResourceCenter({
       <DialogContent scrollable className="max-h-[88vh] sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle className="flex items-center">
-            <BookOpen className="size-4" />
-            {target
-              ? t('projectTeam.resources', 'Project resources')
-              : t('projectTeam.library', 'Resource center')}
+            <BookOpen className="mr-2 size-4" />
+            {t('projectTeam.globalCatalog', 'Global library')}
           </DialogTitle>
-          <DialogDescription className="break-all">
-            {target
-              ? target.path
-              : t(
-                  'projectTeam.libraryHelp',
-                  'Search All-in-One. Open Project resources under a project to bind a reviewed snapshot.'
-                )}
-          </DialogDescription>
+          <DialogDescription className="break-all">{target.path}</DialogDescription>
         </DialogHeader>
         <div className="flex items-center gap-2">
           <Search className="size-4 text-muted-foreground" />
@@ -337,7 +349,8 @@ export default function ResourceCenter({
               'projectTeam.bindHelp',
               'Binding copies the preview text to this project’s host. All its teams share the snapshot. No attachments are copied or workflows started.'
             )}{' '}
-            {links.length}/16 · {links.reduce((n, x) => n + x.text.length, 0)}/32000
+            {bindings?.resources.length ?? 0}/16 ·{' '}
+            {bindings?.resources.reduce((n, x) => n + x.text.length, 0) ?? 0}/32000
           </p>
         )}
         {error && (
@@ -346,13 +359,16 @@ export default function ResourceCenter({
           </p>
         )}
         <DialogFooter>
-          <Button variant="ghost" onClick={() => open('graph')}>
+          {target && (
+            <Button variant="ghost" disabled={busy} onClick={onClose}>
+              {t('projectTeam.backProject', 'Back to project')}
+            </Button>
+          )}
+          <Button variant="ghost" disabled={busy} onClick={() => open(true)}>
             {t('projectTeam.graph', 'Resource graph')}
-            <ExternalLink className="size-3.5" />
           </Button>
-          <Button variant="outline" onClick={() => open('')}>
-            {t('projectTeam.manageLibrary', 'Manage in All-in-One')}
-            <ExternalLink className="size-3.5" />
+          <Button variant="outline" disabled={busy} onClick={() => open(false)}>
+            {t('projectTeam.openManager', 'Manage resources')}
           </Button>
           {target && pinned && (
             <Button variant="outline" disabled={busy} onClick={() => void save(true)}>
