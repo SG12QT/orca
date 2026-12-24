@@ -1,3 +1,5 @@
+import { HUB_PARTITION } from '../../../shared/bots/resource-hub'
+import { prepareResourceGuest, attachResourceGuest } from './resource-hub-guest'
 import type { BrowserWindow } from 'electron'
 import { join } from 'node:path'
 import { resolveMainBundleDir } from '../../worker-threads/worker-thread-entry-path'
@@ -36,6 +38,14 @@ export function installMainWindowWebviewSecurity(mainWindow: BrowserWindow): voi
   )
   host.on('will-attach-webview', (event, webPreferences, params) => {
     const partition = typeof webPreferences.partition === 'string' ? webPreferences.partition : ''
+    if (partition === HUB_PARTITION) {
+      if (!prepareResourceGuest(webPreferences, params.src)) {
+        event.preventDefault()
+      }
+      delete params.preload
+      delete params.allowpopups
+      return
+    }
     // Plugin partitions are their own rule: never a browser guest, never another plugin's origin.
     if (isPluginFramePartition(partition)) {
       if (!admitPluginFrameAttach(partition, typeof params.src === 'string' ? params.src : '')) {
@@ -56,6 +66,9 @@ export function installMainWindowWebviewSecurity(mainWindow: BrowserWindow): voi
   })
 
   host.on('did-attach-webview', (_event, guest) => {
+    if (attachResourceGuest(guest)) {
+      return
+    }
     if (attachPluginFrameGuest(guest, host)) {
       return
     }

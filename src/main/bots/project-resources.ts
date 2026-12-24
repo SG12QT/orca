@@ -3,6 +3,7 @@ import {
   ResourceReference,
   type ProjectResources
 } from '../../shared/bots/project-resources'
+import { ensureDesktopHub } from './desktop-resource-hub'
 import { getRepoIdFromWorktreeId } from '../../shared/worktree/id'
 import { resolveBotWorkspace } from './bot-group-workspace'
 import type { BotGroupRuntime } from './bot-group-runtime'
@@ -10,6 +11,7 @@ import type { BotGroupRuntime } from './bot-group-runtime'
 export async function readLocalLibrary(
   query: Extract<ProjectResources, { action: 'library' | 'preview' }>
 ) {
+  await ensureDesktopHub()
   const base = 'http://127.0.0.1:8100/api/orca/'
   const endpoint =
     query.action === 'library' ? 'library' : `reference?id=${encodeURIComponent(query.id)}`

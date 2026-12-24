@@ -235,6 +235,11 @@ if (preflightReady) {
         openMainWindow,
         handleMacAppActivation
       })
+      if (!state.isServeMode && !isOrcadSidecarLaunch()) {
+        void import('./bots/desktop-resource-hub')
+          .then(({ initializeDesktopHub }) => initializeDesktopHub(process.resourcesPath))
+          .catch((error: unknown) => console.warn('[All-in-One]', error))
+      }
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error)
       const message =
