@@ -104,6 +104,7 @@ export const BOT_GROUP_METHODS = [
         context.runtime.bots.assertEnabled()
         const { editProjectContext } = await import('../../../bots/project-team-context')
         return {
+          group: groups.store.get(params.groupId),
           teamContext: await editProjectContext(groups, params.groupId, params.teamContext, {
             revision: params.revision,
             value: params.teamContext.value
@@ -139,7 +140,8 @@ export const BOT_GROUP_METHODS = [
       const groups = await botGroups(context.runtime)
       if (params.teamContext) {
         const { editProjectContext } = await import('../../../bots/project-team-context')
-        return { teamContext: await editProjectContext(groups, params.groupId, params.teamContext) }
+        const teamContext = await editProjectContext(groups, params.groupId, params.teamContext)
+        return { ...groups.read(params), teamContext }
       }
       return groups.read(params)
     }
