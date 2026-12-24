@@ -33,6 +33,7 @@ import { BOT_GROUP_TRANSCRIPT_COLUMN_CLASS } from '../native-chat/appearance/nat
 import { NativeChatTranscriptViewport } from '../native-chat/NativeChatTranscriptViewport'
 import { NativeChatDock, NativeChatDockTranscript } from '../native-chat/pane/dock/NativeChatDock'
 import { useNativeChatSurface } from '../native-chat/use-native-chat-surface'
+import { ProjectTeamControls } from './ProjectTeamControls'
 import { BotGroupChatHeader } from './BotGroupChatHeader'
 import { NativeChatSurface, NativeChatSurfaceFindBar } from '../native-chat/NativeChatSurface'
 import { useBotGroupLinkContextFor, type BotGroupRoomLinks } from './use-bot-group-room-links'
@@ -257,6 +258,14 @@ export function BotGroupChat({
         {group && roomName && !surface.find.isOpen && (messages.length > 0 || pendingRow) ? (
           <BotGroupChatHeader group={group} title={roomName} />
         ) : null}
+        {group?.teamWorkspace && !surface.find.isOpen && (
+          <ProjectTeamControls
+            key={roomId}
+            group={group}
+            threadId={threadId}
+            onChange={(next) => apply({ kind: 'group', group: botGroupRoom(next, threadId) })}
+          />
+        )}
         <NativeChatDockTranscript>
           <NativeChatMentionNamesContext.Provider value={mentionNames}>
             <NativeChatTranscriptViewport

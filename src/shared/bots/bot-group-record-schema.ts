@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { ProjectTeam } from './project-team'
 import { BOT_AGENTS, BotNameSchema } from '../bot-types'
 import { BotAvatarColorSchema } from './bot-avatar-color'
 import { BotStoredOutfitSchema } from './bot-avatar-outfit'
@@ -115,6 +116,7 @@ export const BotGroupSchema = lazyZodSchema(() =>
     folder: z.string().min(1),
     folderWorkspaceId: z.string().min(1),
     // A separate launch target, never owned or deleted by the room.
+    team: ProjectTeam.optional(),
     teamWorkspace: z
       .object({
         id: z.string().min(1),

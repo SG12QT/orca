@@ -9,6 +9,9 @@ export type BotGroupPermissionLookup = {
 function collectBotGroupMemberSessions(groups: readonly BotGroup[]): Map<string, string[]> {
   const byBotId = new Map<string, string[]>()
   for (const group of groups) {
+    if (group.teamWorkspace) {
+      continue
+    }
     for (const { botId, sessionId } of botGroupRoomMembers(group).flat()) {
       const sessionIds = byBotId.get(botId)
       if (sessionIds) {

@@ -181,7 +181,7 @@ export async function followNewBotGroupSeats(
   }
 }
 
-async function setChatMode(
+export async function setChatMode(
   host: StructuredAgentSessionHost,
   bot: Bot,
   sessionId: string,

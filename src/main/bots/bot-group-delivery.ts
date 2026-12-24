@@ -1,3 +1,4 @@
+export { readBotGroup } from './bot-group-page'
 import { BotFailureError } from '../../shared/bots/bot-failure-copy'
 import type { z } from 'zod'
 import type { BotGroupMessage, BotGroupSend, BotGroupTurn } from '../../shared/bots/bot-group'
@@ -19,18 +20,17 @@ import { structuredAgentSessionCompactBody } from '../native-chat/agent-session-
 import { botRunAdmission, type BotRunFields } from './bot-run-message-body'
 import { requireGroupBots } from './bot-group-membership'
 import type { BotGroupRuntime } from './bot-group-runtime'
-import { settleDeadGroupMailTurns } from './bot-group-dead-mail-turns'
 import { reserveGroupTurns } from './bot-group-turn-reservation'
 import { assertTurnActive, recordTurnError } from './bot-group-stopped-turn'
+import { seatFor } from '../../shared/bots/project-team'
+import { setChatMode } from './bot-home-permission-sync'
 import { resolveTeamWorkspace } from './bot-group-workspace'
 import { botGroupTurnBody } from './bot-group-turn-body'
 import { botSessionCliCommand } from './bot-session-cli-command'
 import { botGroupRoomTitle } from './bot-group-member-chat-names'
 import { sendGroupTurnInMode } from './bot-group-follow-up-delivery'
 import { deliverRemoteAsks } from './bot-group-remote'
-import { collectRemoteAnswers, presentPageAnswers } from './bot-group-remote-answers'
 import { remoteAsksFor } from './bot-group-remote-question'
-import { presentBotGroupPageMessage } from './bot-group-turn-rows'
 
 export type SendBotGroupMessageOptions = {
   /** This host's own window sent: local dropped images are copied into the store. */
@@ -179,6 +179,15 @@ export async function deliverTurn(
       : undefined
     if (room.teamWorkspace) {
       await resolveTeamWorkspace(groups, room.teamWorkspace.id, room.teamWorkspace)
+      const bot = requireGroupBots(groups, [turn.botId])[0]
+      const record = host.deps.store.requireWritableRecord(turn.sessionId)
+      const approval = 'ask'
+      if (
+        record.permissionMode !== approval &&
+        !(await setChatMode(host, bot, turn.sessionId, record, approval))
+      ) {
+        throw new Error('无法应用该成员的审批方式，已停止发送')
+      }
       beforeRun()
     }
     const body = message.command
@@ -189,6 +198,7 @@ export async function deliverTurn(
           botName: turn.botName,
           roomName: botGroupRoomTitle(room, message.threadId),
           teamWorkspace: room.teamWorkspace,
+          seat: seatFor(room.team, turn.botId),
           teamNames,
           context,
           run,
@@ -276,40 +286,5 @@ export async function deliverTurn(
     return undefined
   } finally {
     groups.deliveries.delete(turn.operationId)
-  }
-}
-
-// Why: a page rides in one 4 MiB remote reply with the group record; the same scale as a replies batch.
-const BOT_GROUP_PAGE_BUDGET = 1024 * 1024
-
-/** One room's latest page: its newest posts that fit the page budget, at least one. Its `group`
- *  carries that room's member sessions. */
-export function readBotGroup(
-  groups: BotGroupRuntime,
-  groupId: string,
-  beforeSequence?: number,
-  threadId?: string
-) {
-  const group = groups.store.room(groupId, threadId)
-  const messages = collectRemoteAnswers(
-    groups,
-    groups.store.roomMessages(groupId, threadId, 40, beforeSequence)
-  )
-  settleDeadGroupMailTurns(groups, messages)
-  const page = presentPageAnswers(messages).map(presentBotGroupPageMessage)
-  let start = page.length
-  for (let bytes = 0; start > 0; start -= 1) {
-    bytes += Buffer.byteLength(JSON.stringify(page[start - 1])) + 1
-    if (bytes > BOT_GROUP_PAGE_BUDGET && start < page.length) {
-      break
-    }
-  }
-  return {
-    group,
-    messages: page.slice(start),
-    hasEarlier:
-      start > 0 ||
-      (messages.length > 0 &&
-        groups.store.roomMessages(groupId, threadId, 1, messages[0].sequence).length > 0)
   }
 }
