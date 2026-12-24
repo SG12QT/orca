@@ -153,8 +153,17 @@ export default function ProjectTeamDialog({
       // Older servers strip unknown fields and would silently create an unbound group.
       const capabilities = await callBotRpc<{
         teamBotScopes?: boolean
+        teamInheritance?: boolean
         teamRemoteDiscussion?: boolean
       }>(target, 'bots.groups.list', {})
+      if (included.some((s) => s.selected.startsWith('derive:')) && !capabilities.teamInheritance) {
+        throw new Error(
+          t(
+            'projectTeam.inheritUpgrade',
+            'Update the project host before inheriting duties and skills.'
+          )
+        )
+      }
       if (!capabilities.teamBotScopes || (remote.length && !capabilities.teamRemoteDiscussion)) {
         return reportUpgrade()
       }

@@ -18,6 +18,7 @@ import {
   SelectValue
 } from '@/components/ui/select'
 import { useTranslate } from '@/i18n/use-translate'
+import { callBotRpc } from '@/lib/bot-hosts'
 import { useBots, createBot } from '@/lib/bot-catalog'
 import { botErrorText } from './bot-presentation'
 import type { TeamTarget } from './ProjectTeamMenu'
@@ -49,6 +50,19 @@ export default function DeriveProjectBot({
     }
     wait(true)
     try {
+      const features = await callBotRpc<{ teamInheritance?: boolean }>(
+        target,
+        'bots.groups.list',
+        {}
+      )
+      if (!features.teamInheritance) {
+        throw new Error(
+          t(
+            'projectTeam.inheritUpgrade',
+            'Update the project host before inheriting duties and skills.'
+          )
+        )
+      }
       const child = await createBot(target.hostId, {
         forGroup: true,
         teamWorkspaceId: target.id,
@@ -135,7 +149,7 @@ export default function DeriveProjectBot({
         <p className="text-sm text-muted-foreground">
           {t(
             'projectTeam.inherit',
-            'Leave blank to follow the parent model for new sessions. Permissions, memory and chats stay separate.'
+            'Duties and private skills are copied once. Memory, permissions and conversations stay separate. Leave the model blank to follow the global bot for new sessions.'
           )}
         </p>
         {error && (

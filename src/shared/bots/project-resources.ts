@@ -43,6 +43,15 @@ export const ProjectResources = lazyZodSchema(() =>
     z.object({ action: z.literal('library') }).strict(),
     z
       .object({
+        action: z.literal('publishKnowledge'),
+        title: z.string().trim().min(1).max(200),
+        content: z.string().trim().min(1).max(12000),
+        source: z.string().trim().min(1).max(500),
+        reviewed: z.literal(true)
+      })
+      .strict(),
+    z
+      .object({
         action: z.literal('skillPackage'),
         name: z.string().regex(/^[a-z][a-z0-9-]{0,63}$/)
       })

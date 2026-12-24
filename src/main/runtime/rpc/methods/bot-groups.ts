@@ -60,12 +60,18 @@ export const BOT_GROUP_METHODS = [
       assertBotGroupOwner(context)
       const { readLocalLibrary, projectResources } = await import('../../../bots/project-resources')
       if (
+        params.action === 'publishKnowledge' ||
         params.action === 'skillPackage' ||
         params.action === 'library' ||
         params.action === 'preview'
       ) {
         if (context.caller?.kind !== 'desktop') {
           throw new Error('Open the library on the desktop')
+        }
+        if (params.action === 'publishKnowledge') {
+          const { publishReviewedKnowledge } =
+            await import('../../../bots/project-knowledge-return')
+          return publishReviewedKnowledge(params)
         }
         if (params.action === 'skillPackage') {
           const { readTeamSkill } = await import('../../../bots/project-team-skill')
@@ -89,6 +95,7 @@ export const BOT_GROUP_METHODS = [
         teamWorkspaces: true,
         teamTasks: true,
         teamBotScopes: true,
+        teamInheritance: true,
         teamParallel: true,
         teamRemoteDiscussion: true,
         teamContext: true

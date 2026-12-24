@@ -177,12 +177,12 @@ export async function deliverTurn(
       (message.mentioned && message.rootRequestId && groups.store.message(message.rootRequestId)) ||
       message
     const room = groups.store.get(message.groupId)
-    const teamNames = room.teamWorkspace
+    const teamBots = room.teamWorkspace
       ? requireGroupBots(
           groups,
           room.members.map(({ botId }) => botId),
           room.teamWorkspace.id
-        ).map(({ name }) => name)
+        )
       : undefined
     if (room.teamWorkspace) {
       await resolveTeamWorkspace(groups, room.teamWorkspace.id, room.teamWorkspace)
@@ -197,9 +197,14 @@ export async function deliverTurn(
           botName: turn.botName,
           roomName: botGroupRoomTitle(room, message.threadId),
           teamWorkspace: room.teamWorkspace,
-          projectContext: await projectTurnContext(groups.store, room, turn.botId),
+          projectContext: await projectTurnContext(
+            groups.store,
+            room,
+            turn.botId,
+            teamBots?.find((b) => b.id === turn.botId)
+          ),
           seat: taskSeat(room.team, turn.botId, message.teamTaskId),
-          teamNames,
+          teamNames: teamBots?.map((b) => b.name),
           context,
           run,
           cliCommand: botSessionCliCommand(turn.sessionId)

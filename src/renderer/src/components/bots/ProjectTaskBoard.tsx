@@ -24,6 +24,7 @@ import type { Bot } from '../../../../shared/bot-types'
 import type { BotGroup } from '../../../../shared/bots/bot-group'
 import { seatFor, type TeamAction, type TeamTask } from '../../../../shared/bots/project-team'
 import { matchTeamMember } from '../../../../shared/bots/project-team-match'
+import { KnowledgeReview } from './KnowledgeReview'
 import { botErrorText } from './bot-presentation'
 
 type Props = {
@@ -135,6 +136,9 @@ export function ProjectTaskBoard({ group, bots, threadId, save, saving, error, c
           <details className="text-xs text-muted-foreground">
             <summary className="cursor-pointer">{t('projectTeam.result', 'View result')}</summary>
             <p className="mt-2 whitespace-pre-wrap break-words">{task.result}</p>
+            {status === 'done' && (
+              <KnowledgeReview key={task.messageId} name={task.title} text={task.result} />
+            )}
           </details>
         )}
         {execution && status !== 'done' && status !== 'cancelled' && (

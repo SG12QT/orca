@@ -20,4 +20,8 @@ export const TeamContextUpdate = lazyZodSchema(() =>
 )
 export type TeamContext = z.infer<typeof TeamContext>
 export type TeamContextTarget = z.infer<typeof TeamContextTarget>
-export type ProjectContextView = { value: TeamContext; available: string[] }
+export type ProjectContextView = {
+  value: TeamContext
+  available: string[]
+  inherited?: { duties: string; skills: string[] }
+}

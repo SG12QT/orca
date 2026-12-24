@@ -1,3 +1,4 @@
+import { inheritProjectProfile } from './project-inheritance'
 import type { Bot } from '../../shared/bot-types'
 import { proposalSoul } from '../../shared/bots/bot-proposal'
 import { botTemplate } from '../../shared/bots/bot-templates'
@@ -14,7 +15,7 @@ type HomeDeps = Pick<BotControllerDependencies, 'botsRoot' | 'filesystem' | 'cre
 
 export async function allocateBotHome(
   deps: HomeDeps,
-  store: HomeStore,
+  store: HomeStore & Required<Pick<RuntimeStore, 'getBots'>>,
   draft: Omit<Bot, 'folder' | 'folderWorkspaceId'>,
   input: BotCreateParams,
   checkpoint?: BotAllocationCheckpoint
@@ -23,9 +24,22 @@ export async function allocateBotHome(
   const slug = templateBotFolderName(name, botTemplate(templateId), input.templateNameShown)
   const folder = checkpoint ? `${slug}-${id}` : slug
   await checkpoint?.({ ...draft, folder, folderWorkspaceId: id })
-  const soul = input.seed ? proposalSoul(name, input.seed) : undefined
-  const fill = (path: string, folder: string) =>
-    writeBotHome(deps.filesystem, path, { ...draft, folder, folderWorkspaceId: '' }, soul)
+  const fill = async (path: string, folder: string) => {
+    let soul = input.seed ? proposalSoul(name, input.seed) : undefined
+    if (input.teamParentId) {
+      const parent = store.getBots().find((b) => b.id === input.teamParentId)
+      if (
+        !draft.teamRepoId ||
+        !parent ||
+        parent.id !== input.teamParentId ||
+        parent.agent !== agent
+      ) {
+        throw new Error('全局 Bot 已变化，请重新选择')
+      }
+      soul = await inheritProjectProfile(parent, deps.botsRoot(), path, name)
+    }
+    await writeBotHome(deps.filesystem, path, { ...draft, folder, folderWorkspaceId: '' }, soul)
+  }
   return makeBotsHome(deps, store, folder, name, agent, fill, Boolean(checkpoint))
 }
 

@@ -9,6 +9,8 @@ import { fenceQuotedText } from '../../shared/quoted-text-fence'
 import type { BotGroupRuntime } from './bot-group-runtime'
 import type { BotGroupStore } from './bot-group-store'
 import { resolveTeamWorkspace } from './bot-group-workspace'
+import type { Bot } from '../../shared/bot-types'
+import { projectMemberProfile } from './project-inheritance'
 import { workspaceSkills } from './project-team-skills'
 
 function contextKey(group: BotGroup, botId?: string) {
@@ -39,7 +41,22 @@ export async function editProjectContext(
   const key = target.botId ?? ''
   const saved = groups.store.readTeamContext(repoId, key)
   if (!update) {
-    return { value: saved, available }
+    const member = target.botId
+      ? groups.runtime.bots.list().find((b) => b.id === target.botId && b.teamRepoId === repoId)
+      : undefined
+    const info = await projectMemberProfile(member)
+    return {
+      value: saved,
+      available,
+      ...(info
+        ? {
+            inherited: {
+              duties: info.duties,
+              skills: info.skillFiles.map((p) => p.split(/[\\/]/).at(-2) ?? '')
+            }
+          }
+        : {})
+    }
   }
   if (group.revision !== update.revision || group.teamWorkspace?.id !== workspace.id) {
     throw new Error('成员或任务有变化，请重新打开配置')
@@ -60,7 +77,8 @@ export async function editProjectContext(
 export async function projectTurnContext(
   store: BotGroupStore,
   group: BotGroup,
-  botId: string
+  botId: string,
+  bot?: Bot
 ): Promise<string> {
   const workspace = group.teamWorkspace
   if (!workspace) {
@@ -74,6 +92,8 @@ export async function projectTurnContext(
     ? (await workspaceSkills(workspace.path)).filter((path) => selected.has(path))
     : []
   const data = JSON.stringify({
+    memberProfile:
+      bot?.id === botId && bot.teamRepoId === repo ? await projectMemberProfile(bot) : undefined,
     projectMemory: shared.memory,
     projectReferences: shared.resources,
     memberMemory: personal.memory,

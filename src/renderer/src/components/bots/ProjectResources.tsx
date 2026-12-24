@@ -4,6 +4,7 @@ import { BookOpen, Files, Plus, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ProjectResourceLayout } from './ProjectResourceLayout'
 import { Editor, useProjectResourceDraft, type Draft } from './ProjectResourceEditor'
+import { KnowledgeReview } from './KnowledgeReview'
 import { useTranslate } from '@/i18n/use-translate'
 import { readProjectBindings } from './read-project-bindings'
 import { callBotRpc } from '@/lib/bot-hosts'
@@ -384,6 +385,13 @@ export default function ProjectResources({
               <p className="whitespace-pre-wrap break-words border-t pt-4 text-sm leading-relaxed">
                 {current.text}
               </p>
+              {current.id.includes(':project-local-') && current.id.startsWith('knowledge:') && (
+                <KnowledgeReview
+                  key={current.id + current.updated}
+                  name={current.name}
+                  text={current.text}
+                />
+              )}
             </article>
           )}
         </>

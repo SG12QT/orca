@@ -24,6 +24,7 @@ import { callBotRpc } from '@/lib/bot-hosts'
 import type { Bot } from '../../../../shared/bot-types'
 import type { BotGroup } from '../../../../shared/bots/bot-group'
 import type { ProjectContextView, TeamContext } from '../../../../shared/bots/project-team-context'
+import { KnowledgeReview } from './KnowledgeReview'
 import { botErrorText } from './bot-presentation'
 
 type Props = { group: BotGroup; bots: readonly Bot[]; onSaved?: () => void; onBack?: () => void }
@@ -137,6 +138,20 @@ export function ProjectContextDialog({ group, bots, onSaved, onBack }: Props) {
       {draft && view && (
         <>
           <div className="space-y-2">
+            {view.inherited && (
+              <details className="space-y-2 rounded-md border p-3 text-sm">
+                <summary className="cursor-pointer">
+                  {t('projectTeam.inherited', 'Project duties and private skills')} ·{' '}
+                  {view.inherited.skills.length}
+                </summary>
+                <p className="whitespace-pre-wrap break-words">{view.inherited.duties}</p>
+                <ul className="text-xs text-muted-foreground">
+                  {view.inherited.skills.map((s) => (
+                    <li key={s}>{s}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
             <div className="flex items-center justify-between">
               <Label htmlFor="project-memory">
                 {botId
@@ -163,6 +178,9 @@ export function ProjectContextDialog({ group, bots, onSaved, onBack }: Props) {
                 'Edit manually. Changes apply from the next turn. Clearing memory preserves earlier messages. Members may repeat notes in the room.'
               )}
             </p>
+            {!dirty && (
+              <KnowledgeReview key={scope + view.value.revision} text={view.value.memory} />
+            )}
           </div>
           <div className="space-y-2">
             <div className="text-sm font-medium">
