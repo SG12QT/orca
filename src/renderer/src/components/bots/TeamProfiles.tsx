@@ -68,7 +68,11 @@ async function provision(
   }
   const purpose = `${p.role}，${p.purpose}`
   const { bots } = await callBotRpc<{ bots: Bot[] }>(host, 'bots.list', {})
-  const aliases = new Set([name.toLowerCase(), p.legacyName.toLowerCase()])
+  const aliases = new Set([
+    name.toLowerCase(),
+    p.legacyName.toLowerCase(),
+    p.previousName.toLowerCase()
+  ])
   const matches = bots.filter((b) => aliases.has(b.name.toLowerCase()))
   if (matches.length > 1) {
     throw new Error(conflict)

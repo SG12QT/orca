@@ -4,8 +4,12 @@ const specialties = [
   [/知识|提炼|沉淀|知识库|distill|knowledge/iu, /知微|athena|知识|knowledge/iu],
   [/调研|资料|研究|research/iu, /求索|sophia|调研|研究|research/iu],
   [/测试|回归|复测|验证|ttk|test/iu, /试金|tesla|测试|回归|test/iu],
-  [/审查|审计|评审|review/iu, /明鉴|sentinel|审查|评审|review/iu],
-  [/设计|架构|规划|方案|architect/iu, /经纬|明策|atlas|prometheus|技术负责人|架构|architect/iu],
+  [/方案评审|架构评审/iu, /方案评审员|明策|prometheus/iu],
+  [/审查|审计|评审|review/iu, /代码审查员|明鉴|sentinel|审查|评审|review/iu],
+  [
+    /设计|架构|规划|方案|architect/iu,
+    /方案评审员|经纬|明策|atlas|prometheus|技术负责人|架构|architect/iu
+  ],
   [/修复|开发|实现|编码|fix|implement/iu, /攻坚|疾风|forge|开发|developer/iu]
 ] as const
 

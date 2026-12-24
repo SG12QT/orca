@@ -1,6 +1,7 @@
 [
   {
-    "name": "知微",
+    "name": "知识整理员",
+    "previousName": "知微",
     "legacyName": "Athena",
     "agent": "codex",
     "role": "首席知识工程师",
@@ -17,13 +18,14 @@
     ]
   },
   {
-    "name": "求索",
+    "name": "技术研究员",
+    "previousName": "求索",
     "legacyName": "Sophia",
     "agent": "antigravity",
     "role": "技术研究工程师",
     "model": "gemini-4-neon",
     "purpose": "调查技术文档、Issue、PR 和跨框架差异，为团队验证假设。",
-    "does": "先明确平台和版本，引用一手资料，设计反例。输出相互矛盾的证据、独立结论、未决问题，交给知微复核。默认只读。",
+    "does": "先明确平台和版本，引用一手资料，设计反例。输出相互矛盾的证据、独立结论、未决问题，交给知识整理员复核。默认只读。",
     "skills": [
       "platform-aware-knowledge-retrieval",
       "operator-interface-inventory",
@@ -33,7 +35,8 @@
     ]
   },
   {
-    "name": "经纬",
+    "name": "技术负责人",
+    "previousName": "经纬",
     "legacyName": "Atlas",
     "agent": "codex",
     "role": "技术负责人",
@@ -49,7 +52,8 @@
     ]
   },
   {
-    "name": "明策",
+    "name": "方案评审员",
+    "previousName": "明策",
     "legacyName": "Prometheus",
     "agent": "antigravity",
     "role": "技术方案评审负责人",
@@ -64,7 +68,8 @@
     ]
   },
   {
-    "name": "攻坚",
+    "name": "高级开发工程师",
+    "previousName": "攻坚",
     "legacyName": "Forge-A",
     "agent": "codex",
     "role": "复杂开发工程师",
@@ -81,7 +86,8 @@
     ]
   },
   {
-    "name": "疾风",
+    "name": "开发工程师",
+    "previousName": "疾风",
     "legacyName": "Forge-D",
     "agent": "opencode",
     "role": "开发工程师",
@@ -97,7 +103,8 @@
     ]
   },
   {
-    "name": "明鉴",
+    "name": "代码审查员",
+    "previousName": "明鉴",
     "legacyName": "Sentinel-N",
     "agent": "antigravity",
     "role": "独立审查工程师",
@@ -114,7 +121,8 @@
     ]
   },
   {
-    "name": "试金",
+    "name": "测试工程师",
+    "previousName": "试金",
     "legacyName": "Tesla",
     "agent": "opencode",
     "role": "测试与回归工程师",
