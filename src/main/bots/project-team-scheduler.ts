@@ -65,7 +65,7 @@ async function launch(
     throw new Error('成员未获任务授权')
   }
   const room = groups.store.room(group.id, task.threadId)
-  const [bot] = requireGroupBots(groups, [task.botId])
+  const [bot] = requireGroupBots(groups, [task.botId], workspace.id)
   const member = room.members.find((m) => m.botId === task.botId)
   if (!member || bot.paused) {
     throw new Error('成员不在团队中或已暂停')

@@ -26,6 +26,22 @@ export const BOT_CREATE_METHOD = defineMethod({
       context,
       'A bot can’t create a bot. Propose one with `orca bot create --offer`; your owner creates it from the card.'
     )
+    if (params.teamWorkspaceId) {
+      if (
+        !forGroup ||
+        takingOver ||
+        handOff ||
+        fromOffer ||
+        fromShare ||
+        fromTemplate ||
+        params.projectId ||
+        params.importFrom
+      ) {
+        throw new InvalidArgumentError('项目 Bot 请从项目聊天室创建')
+      }
+      const { resolveBotWorkspace } = await import('../../../bots/bot-group-workspace')
+      await resolveBotWorkspace(runtime, params.teamWorkspaceId)
+    }
     let bot
     if (fromShare) {
       bot = await createBotFromShare(botShareCreateDeps(runtime), { ...params, fromShare })

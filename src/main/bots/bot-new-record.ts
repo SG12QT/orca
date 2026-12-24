@@ -1,4 +1,5 @@
 // A new bot's record before its home exists: its id, defaults, and what an import made it from.
+import { getRepoIdFromWorktreeId } from '../../shared/worktree/id'
 import { randomUUID } from 'node:crypto'
 import { randomMascotAvatar } from '../../shared/bot-avatar'
 import type { Bot } from '../../shared/bot-types'
@@ -28,6 +29,9 @@ export function newBotRecord(
     avatar: input.avatar === undefined ? randomMascotAvatar(null) : input.avatar,
     ...(input.avatarColor ? { avatarColor: input.avatarColor } : {}),
     ...(input.avatarOutfit ? { avatarOutfit: input.avatarOutfit } : {}),
+    ...(input.teamWorkspaceId
+      ? { teamRepoId: getRepoIdFromWorktreeId(input.teamWorkspaceId) }
+      : {}),
     ...(input.projectId ? { projectId: input.projectId } : {}),
     paused: false,
     notifications: { needsPermission: true, taskComplete: true, couldNotFinish: true },

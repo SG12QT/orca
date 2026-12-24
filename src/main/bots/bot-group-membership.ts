@@ -1,3 +1,4 @@
+import { canJoinTeam } from '../../shared/bots/team-scope'
 import { startMembers, closeSessions, withFormerSessions } from './bot-group-seat-sessions'
 import { BotFailureError } from '../../shared/bots/bot-failure-copy'
 import { randomUUID } from 'node:crypto'
@@ -24,7 +25,11 @@ import { resolveTeamWorkspace } from './bot-group-workspace'
 import { removeBotGroupHome } from './bot-home-workspace'
 
 /** The bots behind these ids, refusing duplicates and bots this host cannot run in a room. */
-export function requireGroupBots(groups: BotGroupRuntime, ids: readonly string[]): Bot[] {
+export function requireGroupBots(
+  groups: BotGroupRuntime,
+  ids: readonly string[],
+  workspaceId?: string
+): Bot[] {
   groups.runtime.bots.assertEnabled()
   if (new Set(ids).size !== ids.length) {
     throw new BotFailureError('groupBotTwice')
@@ -33,6 +38,9 @@ export function requireGroupBots(groups: BotGroupRuntime, ids: readonly string[]
     const bot = groups.runtime.bots.list().find((bot) => bot.id === id)
     if (!bot) {
       throw new BotFailureError('groupBotGone')
+    }
+    if (!canJoinTeam(bot, workspaceId)) {
+      throw new Error('此 Bot 仅可加入所属项目的聊天室')
     }
     if (bot.hostId !== 'local') {
       throw new BotFailureError('groupLocalOnly')
@@ -45,7 +53,7 @@ export async function createBotGroup(
   groups: BotGroupRuntime,
   input: z.infer<typeof BotGroupCreate>
 ): Promise<BotGroup> {
-  const bots = requireGroupBots(groups, input.botIds)
+  const bots = requireGroupBots(groups, input.botIds, input.teamWorkspaceId)
   if (input.teamWorkspaceId && (input.remoteBots?.length || bots.length < 2)) {
     throw new Error('Select at least two bots on the workspace host.')
   }
@@ -102,7 +110,8 @@ export async function updateBotGroup(
         previous,
         requireGroupBots(
           groups,
-          previous.members.map((m) => m.botId)
+          previous.members.map((m) => m.botId),
+          previous.teamWorkspace?.id
         ),
         input.teamAction
       )
@@ -111,7 +120,7 @@ export async function updateBotGroup(
       throw new Error('Team members must run on the workspace host.')
     }
     const botIds = input.botIds ?? previous.members.map(({ botId }) => botId)
-    const bots = requireGroupBots(groups, botIds)
+    const bots = requireGroupBots(groups, botIds, previous.teamWorkspace?.id)
     const remoteMembers = remote.resolveRemoteMembers(groups, bots, input, previous, computers)
     const joiningBots = bots.filter(
       (bot) => !previous.members.some((member) => member.botId === bot.id)
@@ -197,7 +206,8 @@ export function createBotGroupThread(
     }
     const bots = requireGroupBots(
       groups,
-      previous.members.map((member) => member.botId)
+      previous.members.map((member) => member.botId),
+      previous.teamWorkspace?.id
     )
     if (previous.teamWorkspace) {
       await resolveTeamWorkspace(groups, previous.teamWorkspace.id, previous.teamWorkspace)

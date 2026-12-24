@@ -31217,6 +31217,8 @@
     }
   },
   "projectTeam": {
+    "local": "Project",
+    "global": "Reuse global",
     "loading": "Loading members and discussions…",
     "menu": "Agent Team discussion…",
     "upgrade": "Update Orca on the workspace host before creating a project discussion.",
@@ -31227,9 +31229,9 @@
     "gone": "Workspace unavailable",
     "open": "Open {{name}}",
     "name": "New discussion name",
-    "newMember": "Create a new bot",
+    "newMember": "Create a project bot",
     "model": "OpenCode model ID (optional)",
-    "note": "Select at least two. New bots stay in Bots. This room asks members to discuss without editing and starts them in Ask mode.",
+    "note": "Choose at least two. Project bots work across this project’s workspaces. Reusing a global bot keeps its model, with separate skills and memory here.",
     "disabled": "Enable Bots in settings to create a discussion.",
     "create": "Create discussion"
   },

@@ -70,6 +70,7 @@ export const BotCreate = lazyZodSchema(() =>
     takingOver: z.literal(true).optional(),
     /** Start with the team's first post, without an unsolicited Home greeting. */
     forGroup: z.literal(true).optional(),
+    teamWorkspaceId: z.string().min(1).max(32768).optional(),
     /** What the new bot is for, from a template or a proposal: seeded into its SOUL.md before its first turn. */
     seed: BotProposalSeedSchema.optional(),
     /** The bot-create card the owner accepted: the proposing bot and that card's id. */

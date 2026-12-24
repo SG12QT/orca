@@ -25,6 +25,7 @@ import { refreshBotHostGroups, useBotGroups } from '@/lib/bot-group-list'
 import { callBotGroupRpc } from '@/lib/bot-group-rpc'
 import { callBotRpc } from '@/lib/bot-hosts'
 import { useAppStoreEntry } from '@/store/use-app-store-keys'
+import { getRepoIdFromWorktreeId } from '../../../../shared/worktree/id'
 import type { BotGroup } from '../../../../shared/bots/bot-group'
 import { sliceAtCodeUnitLimit } from '../../../../shared/text/surrogate-safe-text-slice'
 import { botErrorText } from './bot-presentation'
@@ -65,19 +66,26 @@ export default function ProjectTeamDialog({
   const [chosen, setChosen] = useState<Partial<Record<Role, string>>>({})
   const [excluded, setExcluded] = useState<Role[]>([])
   const submitting = useRef(false)
-  const suggested =
-    sliceAtCodeUnitLimit(path?.split(/[\\/]/).filter(Boolean).pop() || 'Project', 49) +
-    ' · Agent Team'
+  const suggested = `${sliceAtCodeUnitLimit(
+    path?.split(/[\\/]/).findLast(Boolean) || 'Project',
+    49
+  )} · Agent Team`
 
   useEffect(() => {
-    if (!enabled) return
+    if (!enabled) {
+      return
+    }
     let alive = true
     void Promise.all([refreshBotHost(target.hostId), refreshBotHostGroups(target.hostId)])
       .then(() => {
-        if (alive) setLoaded(true)
+        if (alive) {
+          setLoaded(true)
+        }
       })
       .catch((err: unknown) => {
-        if (alive) setError(botErrorText(err))
+        if (alive) {
+          setError(botErrorText(err))
+        }
       })
     return () => {
       alive = false
@@ -85,13 +93,12 @@ export default function ProjectTeamDialog({
   }, [enabled, target.hostId])
 
   const seats = roles.map((role) => {
-    const available = bots.filter((bot) => bot.agent === role.agent)
-    const preferred = available.find((bot) => bot.name.toLowerCase() === role.name.toLowerCase())
-    const selected =
-      chosen[role.agent] ??
-      preferred?.id ??
-      (available.length === 1 ? available[0]?.id : undefined) ??
-      'new'
+    const repoId = getRepoIdFromWorktreeId(id)
+    const available = bots.filter(
+      (bot) => bot.agent === role.agent && (!bot.teamRepoId || bot.teamRepoId === repoId)
+    )
+    const local = available.filter((bot) => bot.teamRepoId === repoId)
+    const selected = chosen[role.agent] ?? (local.length === 1 ? local[0].id : 'new')
     return { ...role, available, selected }
   })
   const included = seats.filter(({ agent }) => !excluded.includes(agent))
@@ -105,18 +112,20 @@ export default function ProjectTeamDialog({
     )
 
   async function save() {
-    if (!ready || submitting.current) return
+    if (!ready || submitting.current) {
+      return
+    }
     submitting.current = true
     setSaving(true)
     setError(null)
     try {
       // Older servers strip unknown fields and would silently create an unbound group.
-      const capabilities = await callBotRpc<{ teamWorkspaces?: boolean }>(
+      const capabilities = await callBotRpc<{ teamBotScopes?: boolean }>(
         target,
         'bots.groups.list',
         {}
       )
-      if (!capabilities.teamWorkspaces) {
+      if (!capabilities.teamBotScopes) {
         throw new Error(
           t(
             'projectTeam.upgrade',
@@ -131,15 +140,31 @@ export default function ProjectTeamDialog({
           botIds.push(seat.selected)
           continue
         }
-        let label: string = seat.name
-        for (let n = 2; used.has(label.toLowerCase()); n++) label = `${seat.name} ${n}`
+        const suffix = sliceAtCodeUnitLimit(
+          (target.path.split(/[\\/]/).findLast(Boolean) || 'Project').replace(/\p{Cc}/gu, ''),
+          38
+        )
+        const base = `${seat.name} · ${suffix}`
+        let label = base
+        for (let n = 2; used.has(label.toLowerCase()); n++) {
+          label = `${base} ${n}`
+        }
         used.add(label.toLowerCase())
         const created = await createBot(target.hostId, {
           name: label,
           agent: seat.agent,
           forGroup: true,
+          teamWorkspaceId: id,
           ...(seat.agent === 'opencode' && model.trim() ? { launch: { model: model.trim() } } : {})
         })
+        if (created.teamRepoId !== getRepoIdFromWorktreeId(id)) {
+          throw new Error(
+            t(
+              'projectTeam.upgrade',
+              'Update Orca on the workspace host before creating a project discussion.'
+            )
+          )
+        }
         setChosen((prev) => ({ ...prev, [seat.agent]: created.id }))
         botIds.push(created.id)
       }
@@ -170,7 +195,9 @@ export default function ProjectTeamDialog({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !saving) onClose()
+        if (!open && !saving) {
+          onClose()
+        }
       }}
     >
       <DialogContent className="max-h-[85vh] overflow-y-auto">
@@ -270,11 +297,14 @@ export default function ProjectTeamDialog({
                     <SelectContent>
                       {available.map((bot) => (
                         <SelectItem key={bot.id} value={bot.id}>
-                          {bot.name}
+                          {bot.teamRepoId
+                            ? t('projectTeam.local', 'Project')
+                            : t('projectTeam.global', 'Reuse global')}{' '}
+                          · {bot.name}
                         </SelectItem>
                       ))}
                       <SelectItem value="new">
-                        {t('projectTeam.newMember', 'Create a new bot')}
+                        {t('projectTeam.newMember', 'Create a project bot')}
                       </SelectItem>
                     </SelectContent>
                   </Select>
@@ -294,7 +324,7 @@ export default function ProjectTeamDialog({
             <p className="text-xs text-muted-foreground">
               {t(
                 'projectTeam.note',
-                'Select at least two. New bots stay in Bots. This room asks members to discuss without editing and starts them in Ask mode.'
+                'Choose at least two. Project bots work across this project’s workspaces. Reusing a global bot keeps its model, with separate skills and memory here.'
               )}
             </p>
           </div>

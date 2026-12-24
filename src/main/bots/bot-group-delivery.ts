@@ -67,7 +67,8 @@ export async function sendBotGroupMessage(
     }
     const bots = requireGroupBots(
       groups,
-      group.members.map((member) => member.botId)
+      group.members.map((member) => member.botId),
+      group.teamWorkspace?.id
     )
     if (group.team?.tasks?.some((t) => t.status === 'running' && t.threadId === input.threadId)) {
       throw new Error('任务正在执行，请等本轮完成后再发消息')
@@ -178,7 +179,8 @@ export async function deliverTurn(
     const teamNames = room.teamWorkspace
       ? requireGroupBots(
           groups,
-          room.members.map(({ botId }) => botId)
+          room.members.map(({ botId }) => botId),
+          room.teamWorkspace.id
         ).map(({ name }) => name)
       : undefined
     if (room.teamWorkspace) {

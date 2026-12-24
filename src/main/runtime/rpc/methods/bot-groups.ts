@@ -57,7 +57,12 @@ export const BOT_GROUP_METHODS = [
     params: null,
     handler: async (_params, { runtime }) => {
       const groups = runtime.bots.enabled() ? await discoverStoredBotGroups(runtime) : null
-      return { groups: groups?.store.listing() ?? [], teamWorkspaces: true, teamTasks: true }
+      return {
+        groups: groups?.store.listing() ?? [],
+        teamWorkspaces: true,
+        teamTasks: true,
+        teamBotScopes: true
+      }
     }
   }),
   defineMethod({

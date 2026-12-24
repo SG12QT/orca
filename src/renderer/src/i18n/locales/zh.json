@@ -31093,6 +31093,8 @@
     "openDiff": "打开差异"
   },
   "projectTeam": {
+    "local": "本项目",
+    "global": "复用全局",
     "loading": "正在加载成员和讨论…",
     "menu": "Agent Team 项目讨论…",
     "title": "项目 Agent Team",
@@ -31102,9 +31104,9 @@
     "gone": "工作区不可用",
     "open": "打开 {{name}}",
     "name": "新讨论名称",
-    "newMember": "新建 bot",
+    "newMember": "新建项目 Bot",
     "model": "OpenCode 模型 ID（可选）",
-    "note": "请至少选择两名成员。新建的 bot 将保留在 Bots 中。讨论时要求成员不修改文件，并以询问模式启动。",
+    "note": "请至少选择两名成员。项目 Bot 可在本项目各工作区复用。选择全局 Bot 会沿用其模型，Skills 和记忆仍按项目隔离。",
     "disabled": "请先在设置中启用 Bots。",
     "create": "创建讨论",
     "upgrade": "请先更新工作区所在主机的 Orca 服务端，再创建项目讨论。"

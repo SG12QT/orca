@@ -1,3 +1,4 @@
+import { canJoinTeam } from '../../../../shared/bots/team-scope'
 import { missingText } from './bot-group-pick-copy'
 import { botErrorText } from './bot-presentation'
 import { translate } from '@/i18n/i18n'
@@ -71,7 +72,15 @@ export function BotGroupMembersDialog({
 }): React.JSX.Element {
   const t = useTranslate()
   const allListedBots = useBots()
-  const listedBots = availableBots ?? allListedBots
+  const listedBots = useMemo(
+    () =>
+      (availableBots ?? allListedBots).filter(
+        (bot) =>
+          canJoinTeam(bot, group?.teamWorkspace?.id) &&
+          (!group?.teamWorkspace || group.hostId === bot.hostId)
+      ),
+    [availableBots, allListedBots, group]
+  )
   // A room on this computer can also hold bots on paired computers; a paired server's room holds
   // only that server's bots. A paired web window's bots all live on its one server.
   const canMix =

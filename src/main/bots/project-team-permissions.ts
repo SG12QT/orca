@@ -20,7 +20,7 @@ export async function applyTeamApproval(
   ) {
     throw new Error('任务执行期间不接受其他交接')
   }
-  const bot = requireGroupBots(groups, [turn.botId])[0]
+  const bot = requireGroupBots(groups, [turn.botId], room.teamWorkspace?.id)[0]
   const record = host.deps.store.requireWritableRecord(turn.sessionId)
   const seat = seatFor(room.team, turn.botId)
   const task = room.team?.tasks?.find(
