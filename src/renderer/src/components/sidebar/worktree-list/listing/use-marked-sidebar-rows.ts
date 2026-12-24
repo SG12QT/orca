@@ -1,5 +1,4 @@
-import { useContext, useMemo } from 'react'
-import { TeamMenu } from '@/components/bots/ProjectTeamMenu'
+import { useMemo } from 'react'
 import { useBotsEnabled } from '@/lib/bot-catalog'
 import { getRepoExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import { getRenderRowKey } from './render-row'
@@ -82,10 +81,9 @@ export function useMarkedSidebarRows(
       effectiveHidePoppedOut
     ]
   )
-  const teamMenu = useContext(TeamMenu)
   const botsEnabled = useBotsEnabled()
   const markedSectionRows = useMemo(() => {
-    if (!botsEnabled || !teamMenu || groupBy !== 'repo') {
+    if (!botsEnabled || groupBy !== 'repo') {
       return windowRows
     }
     const result: HostSectionRow[] = []
@@ -101,7 +99,7 @@ export function useMarkedSidebarRows(
       }
     }
     return result
-  }, [botsEnabled, teamMenu, groupBy, windowRows, rowModel.effectiveCollapsedGroups])
+  }, [botsEnabled, groupBy, windowRows, rowModel.effectiveCollapsedGroups])
   const projectCollapseKeys = useMemo(
     () =>
       projectWindowScope || groupBy !== 'repo'
