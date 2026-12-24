@@ -18,10 +18,38 @@ export const TeamConfig = lazyZodSchema(() =>
   })
 )
 export type TeamConfig = z.infer<typeof TeamConfig>
-export const ProjectTeam = lazyZodSchema(() => TeamConfig.extend({}))
+const taskNumber = lazyZodSchema(() => z.number().int().positive())
+const TaskDraft = lazyZodSchema(() =>
+  z.object({
+    title: z.string().trim().min(1).max(160),
+    detail: z.string().trim().max(3000),
+    botId: z.string().min(1),
+    dependsOn: z.array(taskNumber).max(12),
+    threadId: z.string().min(1).optional()
+  })
+)
+export const TeamTask = lazyZodSchema(() =>
+  TaskDraft.extend({
+    id: taskNumber,
+    status: z.enum(['draft', 'waiting', 'running', 'done', 'failed', 'verify', 'cancelled']),
+    messageId: z.string().uuid().optional(),
+    result: z.string().max(1600).optional()
+  })
+)
+export type TeamTask = z.infer<typeof TeamTask>
+export const ProjectTeam = lazyZodSchema(() =>
+  TeamConfig.extend({ tasks: z.array(TeamTask).max(64).optional() })
+)
 export type ProjectTeam = z.infer<typeof ProjectTeam>
 export const TeamAction = lazyZodSchema(() =>
-  z.discriminatedUnion('kind', [z.object({ kind: z.literal('configure'), config: TeamConfig })])
+  z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('configure'), config: TeamConfig }),
+    z.object({ kind: z.literal('create'), draft: TaskDraft }),
+    z.object({ kind: z.literal('start'), id: taskNumber.optional() }),
+    z.object({ kind: z.literal('cancel'), id: taskNumber }),
+    z.object({ kind: z.literal('accept'), id: taskNumber }),
+    z.object({ kind: z.literal('clear') })
+  ])
 )
 export type TeamAction = z.infer<typeof TeamAction>
 

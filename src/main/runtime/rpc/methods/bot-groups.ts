@@ -57,7 +57,7 @@ export const BOT_GROUP_METHODS = [
     params: null,
     handler: async (_params, { runtime }) => {
       const groups = runtime.bots.enabled() ? await discoverStoredBotGroups(runtime) : null
-      return { groups: groups?.store.listing() ?? [], teamWorkspaces: true }
+      return { groups: groups?.store.listing() ?? [], teamWorkspaces: true, teamTasks: true }
     }
   }),
   defineMethod({
@@ -153,7 +153,12 @@ export const BOT_GROUP_METHODS = [
       assertBotGroupOwner(context)
       const groups = await botGroups(context.runtime)
       return {
-        results: await groups.stop(params.groupId, params.botId, params.threadId)
+        results: await groups.stop(
+          params.groupId,
+          params.botId,
+          params.threadId,
+          params.taskMessageId
+        )
       }
     }
   }),

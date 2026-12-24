@@ -20,6 +20,7 @@ import {
   reserveLiveReply,
   type ReplyOwnerVerified
 } from './bot-group-write-retry'
+import { scheduleTeam } from './project-team-scheduler'
 import { handOffGroupMentions } from './bot-group-mention-handoffs'
 import { settleContinuedGroupTurns } from './bot-group-continued-turns'
 import { botGroupRoomTakesOver } from './bot-group-follow-up-delivery'
@@ -307,7 +308,9 @@ async function settleReply(
   if (changed) {
     groups.changed(groupId)
   }
-  if (finished) {
+  if (message.teamTaskId) {
+    scheduleTeam(groups, groupId)
+  } else if (finished) {
     await handOffGroupMentions(groups, message, turn, finished, isCurrent)
   }
 }

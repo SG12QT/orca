@@ -28,12 +28,13 @@ import {
 } from '../../../../shared/bots/project-team'
 import { botErrorText } from './bot-presentation'
 import { useBotGroupMembers } from './use-bot-group-members'
+import { ProjectTaskBoard } from './ProjectTaskBoard'
 import { BotAvatar } from './BotAvatar'
 
 type Props = { group: BotGroup; threadId?: string; onChange: (next: BotGroup) => void }
 const approvals = { ask: '询问审批', 'accept-edits': '自动接受编辑', auto: '自动审批' }
 const accessLabels = { discussion: '仅讨论', review: '分析与复核', work: '执行工作' }
-export function ProjectTeamControls({ group, onChange }: Props) {
+export function ProjectTeamControls({ group, onChange, threadId }: Props) {
   const bots = useBotGroupMembers(group)
   const [draft, setDraft] = useState<TeamConfig>()
   const [saving, setSaving] = useState(false)
@@ -89,6 +90,15 @@ export function ProjectTeamControls({ group, onChange }: Props) {
         <Users />
         成员分工
       </Button>
+      <ProjectTaskBoard
+        group={group}
+        bots={bots}
+        threadId={threadId}
+        save={save}
+        saving={saving}
+        error={error}
+        configure={configure}
+      />
       <Dialog
         open={!!draft}
         onOpenChange={(open) => {
@@ -102,7 +112,7 @@ export function ProjectTeamControls({ group, onChange }: Props) {
             <DialogHeader>
               <DialogTitle>团队模式与成员分工</DialogTitle>
               <DialogDescription>
-                设置对整个团队生效。普通消息始终用于讨论，执行模式下可从看板启动任务。
+                设置对整个团队生效。普通消息用于讨论，任务从看板启动。保存设置会将等待中的任务退回草稿。
               </DialogDescription>
             </DialogHeader>
             <div className="flex gap-1 rounded-lg bg-muted p-1">

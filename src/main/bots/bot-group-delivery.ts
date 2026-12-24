@@ -22,8 +22,9 @@ import { requireGroupBots } from './bot-group-membership'
 import type { BotGroupRuntime } from './bot-group-runtime'
 import { reserveGroupTurns } from './bot-group-turn-reservation'
 import { assertTurnActive, recordTurnError } from './bot-group-stopped-turn'
+import { scheduleTeam } from './project-team-scheduler'
 import { seatFor } from '../../shared/bots/project-team'
-import { setChatMode } from './bot-home-permission-sync'
+import { applyTeamApproval } from './project-team-permissions'
 import { resolveTeamWorkspace } from './bot-group-workspace'
 import { botGroupTurnBody } from './bot-group-turn-body'
 import { botSessionCliCommand } from './bot-session-cli-command'
@@ -68,6 +69,9 @@ export async function sendBotGroupMessage(
       groups,
       group.members.map((member) => member.botId)
     )
+    if (group.team?.tasks?.some((t) => t.status === 'running' && t.threadId === input.threadId)) {
+      throw new Error('任务正在执行，请等本轮完成后再发消息')
+    }
     const requestedImages = input.images ?? []
     const { audience, command } = botGroupPostReach(input.text, requestedImages.length, group, bots)
     if (requestedImages.length > 0 || hasAttachmentStoreReference(input.text)) {
@@ -179,15 +183,7 @@ export async function deliverTurn(
       : undefined
     if (room.teamWorkspace) {
       await resolveTeamWorkspace(groups, room.teamWorkspace.id, room.teamWorkspace)
-      const bot = requireGroupBots(groups, [turn.botId])[0]
-      const record = host.deps.store.requireWritableRecord(turn.sessionId)
-      const approval = 'ask'
-      if (
-        record.permissionMode !== approval &&
-        !(await setChatMode(host, bot, turn.sessionId, record, approval))
-      ) {
-        throw new Error('无法应用该成员的审批方式，已停止发送')
-      }
+      await applyTeamApproval(groups, host, room, message, turn)
       beforeRun()
     }
     const body = message.command
@@ -263,6 +259,9 @@ export async function deliverTurn(
         await retryBotGroupWrite(attempt, () => {
           if ('error' in result) {
             recordTurnError(groups, message.id, turn.operationId, result.error)
+            if (message.teamTaskId) {
+              scheduleTeam(groups, message.groupId)
+            }
           }
           groups.store.delivered([turn.operationId])
           groups.changed(message.groupId)

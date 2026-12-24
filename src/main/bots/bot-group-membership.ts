@@ -15,6 +15,7 @@ import type { BotGroupTurnStretch } from '../../shared/bots/bot-group-turn-takeo
 import { groupTakesOver } from './bot-group-follow-up-delivery'
 import type { Bot } from '../../shared/bot-types'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
+import { scheduleTeam } from './project-team-scheduler'
 import { updateProjectTeam } from './project-team'
 import type { BotGroupRuntime } from './bot-group-runtime'
 import * as remote from './bot-group-remote'
@@ -238,14 +239,6 @@ async function retireMembers(groups: BotGroupRuntime, next: BotGroup): Promise<B
   const { replyMode } = next
   const group: BotGroup = {
     ...withFormerSessions(previous, next),
-    ...(next.team
-      ? {
-          team: {
-            ...next.team,
-            seats: next.team.seats.filter((s) => next.members.some((m) => m.botId === s.botId))
-          }
-        }
-      : {}),
     revision: previous.revision + 1,
     replyMode:
       replyMode.kind === 'bot' && !next.members.some((member) => member.botId === replyMode.botId)
@@ -303,6 +296,9 @@ async function retireMembers(groups: BotGroupRuntime, next: BotGroup): Promise<B
   })
   publishMembershipRevocation(leaving)
   await closeSessions(groups, leaving)
+  if (group.team) {
+    scheduleTeam(groups, group.id)
+  }
   groups.changed()
   return group
 }

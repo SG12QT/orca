@@ -54,8 +54,23 @@ export function withFormerSessions(previous: BotGroup, next: BotGroup): BotGroup
       ? room
       : { ...room, formerSessionIds: [...(room.formerSessionIds ?? []), ...left] }
   }
+  const team = next.team
+  const retained = (id: string) => next.members.some((m) => m.botId === id)
   return {
     ...remember(next, previous),
+    ...(team
+      ? {
+          team: {
+            ...team,
+            seats: team.seats.filter((s) => retained(s.botId)),
+            tasks: team.tasks?.map((t) =>
+              !retained(t.botId) && !['done', 'cancelled'].includes(t.status)
+                ? { ...t, status: 'cancelled' as const, result: '成员已离开团队' }
+                : t
+            )
+          }
+        }
+      : {}),
     ...(next.threads && {
       threads: next.threads.map((thread) =>
         remember(

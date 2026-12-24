@@ -1,0 +1,156 @@
+import { randomUUID } from 'node:crypto'
+import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
+import { seatFor, type TeamTask } from '../../shared/bots/project-team'
+import { taskVerdict, readyTask } from '../../shared/bots/project-team-tasks'
+import {
+  fitBotGroupContext,
+  type BotGroup,
+  type BotGroupMessage
+} from '../../shared/bots/bot-group'
+import type { BotGroupRuntime } from './bot-group-runtime'
+import { isGroupTurnStopped } from './bot-group-stopped-turn'
+import { requireGroupBots } from './bot-group-membership'
+import { reserveGroupTurns } from './bot-group-turn-reservation'
+import { botGroupMessageSummary } from './bot-group-attachments'
+import { deliverTurn } from './bot-group-delivery'
+import { resolveTeamWorkspace } from './bot-group-workspace'
+import { requireStructuredHost } from './bot-chat-session'
+import { sliceTailAtCodeUnitLimit } from '../../shared/text/surrogate-safe-text-slice'
+
+function persist(groups: BotGroupRuntime, group: BotGroup, task: TeamTask) {
+  if (!group.team) {
+    throw new Error('团队已关闭')
+  }
+  const next = {
+    ...group,
+    revision: group.revision + 1,
+    team: { ...group.team, tasks: group.team.tasks?.map((t) => (t.id === task.id ? task : t)) }
+  }
+  groups.store.put(next)
+  return next
+}
+
+function settle(groups: BotGroupRuntime, group: BotGroup, task: TeamTask) {
+  const post = task.messageId && groups.store.message(task.messageId)
+  if (
+    !post ||
+    post.groupId !== group.id ||
+    post.teamTaskId !== task.id ||
+    post.turns[0]?.botId !== task.botId
+  ) {
+    return persist(groups, group, { ...task, status: 'failed', result: '未找到任务对应的消息' })
+  }
+  const turn = post.turns[0]
+  const status = taskVerdict(turn, isGroupTurnStopped(groups, post, turn))
+  if (status === 'running') {
+    return group
+  }
+  return persist(groups, group, {
+    ...task,
+    status,
+    result: sliceTailAtCodeUnitLimit(
+      turn.error || turn.reply || turn.outcome || '未收到完成报告',
+      1600
+    )
+  })
+}
+
+async function launch(
+  groups: BotGroupRuntime,
+  group: BotGroup,
+  task: TeamTask
+): Promise<BotGroupMessage> {
+  const workspace = group.teamWorkspace
+  if (!workspace || seatFor(group.team, task.botId).access === 'discussion') {
+    throw new Error('成员未获任务授权')
+  }
+  const room = groups.store.room(group.id, task.threadId)
+  const [bot] = requireGroupBots(groups, [task.botId])
+  const member = room.members.find((m) => m.botId === task.botId)
+  if (!member || bot.paused) {
+    throw new Error('成员不在团队中或已暂停')
+  }
+  await resolveTeamWorkspace(groups, workspace.id, workspace)
+  const host = await requireStructuredHost(groups.runtime, { refuseDuringShutdown: true })
+  if (await (await host.journalReads(member.sessionId)).runningRequest()) {
+    throw new Error('成员正在处理其他消息，请稍后重试')
+  }
+  const { turns, contexts } = await reserveGroupTurns(
+    groups,
+    room,
+    task.threadId,
+    [bot],
+    [task.botId]
+  )
+  if (!groups.ownsDatabase() || turns.length !== 1) {
+    throw new Error('无法预留任务会话')
+  }
+  const dependencies = group.team?.tasks
+    ?.filter((t) => task.dependsOn.includes(t.id))
+    .map((t) => ({ id: t.id, title: t.title, report: t.result?.slice(-1000) }))
+  if (dependencies?.length) {
+    const op = turns[0].operationId
+    const history = contexts.get(op) ?? '[]'
+    contexts.set(
+      op,
+      fitBotGroupContext([...JSON.parse(history), { dependencyReports: dependencies }], 1)
+    )
+  }
+  const id = randomUUID()
+  let post!: BotGroupMessage
+  // The board and the durable native dispatch must survive or roll back together.
+  groups.store.transaction(() => {
+    post = groups.store.append(
+      {
+        id,
+        groupId: group.id,
+        threadId: task.threadId,
+        teamTaskId: task.id,
+        author: { kind: 'owner' },
+        createdAt: Date.now(),
+        followUps: 'queue',
+        turns,
+        text: [`#${task.id} · ${task.title}`, task.detail].filter(Boolean).join('\n')
+      },
+      contexts,
+      botGroupMessageSummary
+    )
+    persist(groups, group, { ...task, status: 'running', messageId: id })
+  })
+  return post
+}
+
+export function scheduleTeam(groups: BotGroupRuntime, groupId: string): void {
+  void runKeyedSerializedOperation(groups.queues, groupId, async () => {
+    if (!groups.ownsDatabase() || !groups.runtime.bots.enabled()) {
+      return
+    }
+    const group = groups.store.get(groupId)
+    if (group.team?.mode !== 'execution' || !group.teamWorkspace) {
+      return
+    }
+    const running = group.team.tasks?.find((t) => t.status === 'running')
+    const current = running ? settle(groups, group, running) : group
+    if (current !== group) {
+      groups.changed()
+    }
+    const task = readyTask(current.team?.tasks ?? [])
+    if (!task) {
+      return
+    }
+    let post: BotGroupMessage
+    try {
+      post = await launch(groups, current, task)
+    } catch (error) {
+      if (!groups.ownsDatabase()) {
+        return
+      }
+      persist(groups, current, { ...task, status: 'failed', result: String(error).slice(0, 1000) })
+      groups.changed()
+      scheduleTeam(groups, groupId)
+      return
+    }
+    groups.changed()
+    void deliverTurn(groups, post, post.turns[0])
+  }).catch((error: unknown) => console.warn('[team] task dispatch failed', error))
+}

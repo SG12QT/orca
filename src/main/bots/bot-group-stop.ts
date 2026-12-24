@@ -1,3 +1,4 @@
+import { scheduleTeam } from './project-team-scheduler'
 import { botGroupRemoteKey, botGroupRoom } from '../../shared/bots/bot-group'
 import { structuredAgentSessionPayloadFingerprint } from '../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
@@ -14,10 +15,23 @@ export function stopBotGroup(
   groups: BotGroupRuntime,
   groupId: string,
   botId?: string,
-  threadId?: string
+  threadId?: string,
+  taskMessageId?: string
 ) {
   return runKeyedSerializedOperation(groups.queues, groupId, async () => {
     const group = groups.store.get(groupId)
+    if (
+      taskMessageId &&
+      !group.team?.tasks?.some(
+        (t) =>
+          t.status === 'running' &&
+          t.messageId === taskMessageId &&
+          t.botId === botId &&
+          t.threadId === threadId
+      )
+    ) {
+      throw new Error('任务已结束，未停止其他工作')
+    }
     const previous = botGroupRoom(group, threadId)
     const sequence = groups.store.roomMessages(groupId, threadId, 1)[0]?.sequence ?? 0
     const stopping = (member: { botId: string }) => !botId || member.botId === botId
@@ -49,6 +63,9 @@ export function stopBotGroup(
         : { members })
     })
     groups.changed(group.id)
+    if (group.team) {
+      scheduleTeam(groups, group.id)
+    }
     const host = await requireStructuredHost(groups.runtime)
     const stopped = previous.members.filter(stopping)
     const cancelled = await Promise.all(

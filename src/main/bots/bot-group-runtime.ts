@@ -1,3 +1,4 @@
+import { scheduleTeam } from './project-team-scheduler'
 import type { z } from 'zod'
 import type { BotGroupRead, BotGroupTurnRows } from '../../shared/bots/bot-group-command-schemas'
 import type {
@@ -275,12 +276,17 @@ export class BotGroupRuntime {
   }
   turnRows = (params: z.infer<typeof BotGroupTurnRows>, signal?: AbortSignal) =>
     readBotGroupTurnRows(this, params.groupId, params.operationId, params.threadId, signal)
-  stop = (groupId: string, botId?: string, threadId?: string) =>
-    stopBotGroup(this, groupId, botId, threadId)
+  stop = (groupId: string, botId?: string, threadId?: string, taskMessageId?: string) =>
+    stopBotGroup(this, groupId, botId, threadId, taskMessageId)
   /** Replay the reserved operation id so a crash after admission never duplicates the turn. */
   resumePending(isCurrent: () => boolean): void {
     if (!isCurrent() || !this.runtime.bots.enabled()) {
       return
+    }
+    for (const group of this.store.list()) {
+      if (group.team?.tasks?.some((t) => t.status === 'running' || t.status === 'waiting')) {
+        scheduleTeam(this, group.id)
+      }
     }
     for (const { message, turn } of this.store.pending()) {
       if (this.pendingHomes.has(message.groupId)) {

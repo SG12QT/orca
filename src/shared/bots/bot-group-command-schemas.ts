@@ -80,7 +80,7 @@ export const BotGroupSend = lazyZodSchema(() =>
 )
 
 export const BotGroupStop = lazyZodSchema(() =>
-  Room.extend({ botId: z.string().min(1).optional() })
+  Room.extend({ botId: z.string().min(1).optional(), taskMessageId: z.string().uuid().optional() })
 )
 
 export const BotGroupNewThread = lazyZodSchema(() =>

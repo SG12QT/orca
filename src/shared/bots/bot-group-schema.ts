@@ -122,6 +122,7 @@ export const BotGroupMessageImageSchema = lazyZodSchema(() =>
 
 export const BotGroupMessageSchema = lazyZodSchema(() =>
   z.object({
+    teamTaskId: z.number().int().positive().optional(),
     id: z.string().min(1),
     groupId: z.string().min(1),
     /** The thread it was posted in; absent in the original room. */
