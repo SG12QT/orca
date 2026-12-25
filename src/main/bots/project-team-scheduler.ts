@@ -43,7 +43,8 @@ function settle(groups: BotGroupRuntime, group: BotGroup, task: TeamTask) {
     return persist(groups, group, { ...task, status: 'failed', result: '未找到任务对应的消息' })
   }
   const turn = post.turns[0]
-  const status = taskVerdict(turn, isGroupTurnStopped(groups, post, turn))
+  const verdict = taskVerdict(turn, isGroupTurnStopped(groups, post, turn))
+  const status = verdict === 'done' && task.checkpoint ? 'verify' : verdict
   if (status === 'running') {
     return group
   }
@@ -125,7 +126,13 @@ async function launch(
         createdAt: Date.now(),
         followUps: 'queue',
         turns,
-        text: [`#${task.id} · ${task.title}`, task.detail].filter(Boolean).join('\n')
+        text: [
+          `#${task.id} · ${task.title}`,
+          task.detail,
+          task.feedback ? `返工要求（原步骤 #${task.replaces}）\n${task.feedback}` : undefined
+        ]
+          .filter(Boolean)
+          .join('\n')
       },
       contexts,
       botGroupMessageSummary

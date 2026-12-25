@@ -1,3 +1,4 @@
+import { applyFlow, isFlowAction } from '../../shared/bots/team-workflow'
 import { randomUUID } from 'node:crypto'
 import { changeTasks } from '../../shared/bots/project-team-tasks'
 import { scheduleTeam } from './project-team-scheduler'
@@ -22,8 +23,8 @@ export function updateProjectTeam(
     if (tasks.some((t) => t.status === 'running')) {
       throw new Error('请等待当前任务结束或停止它，再变更权限')
     }
-  } else if (action.kind === 'create') {
-    groups.store.room(group.id, action.draft.threadId)
+  } else if (action.kind === 'create' || action.kind === 'planFlow') {
+    groups.store.room(group.id, action.kind === 'create' ? action.draft.threadId : action.threadId)
   }
   const next: BotGroup = {
     ...group,
@@ -32,9 +33,19 @@ export function updateProjectTeam(
       action.kind === 'configure'
         ? {
             ...action.config,
-            tasks: tasks.map((t) => (t.status === 'waiting' ? { ...t, status: 'draft' } : t))
+            workflows: team.workflows,
+            tasks: tasks.map((t) =>
+              t.status === 'waiting' ? { ...t, status: 'draft', paused: undefined } : t
+            )
           }
-        : { ...team, tasks: changeTasks(team, action) }
+        : isFlowAction(action)
+          ? applyFlow(
+              team,
+              action,
+              randomUUID,
+              bots.map((bot) => bot.id)
+            )
+          : { ...team, tasks: changeTasks(team, action) }
   }
 
   const run = action.kind === 'workflow' ? randomUUID() : undefined
@@ -43,7 +54,7 @@ export function updateProjectTeam(
     const old = before.get(task.id)
     if (!old) {
       task.auditId = randomUUID()
-      task.workflowRunId = run
+      task.workflowRunId ??= run
     }
     if (task.status === 'waiting' && old?.status !== 'waiting') {
       task.attempt = (old?.attempt ?? (old && old.status !== 'draft' ? 1 : 0)) + 1
@@ -51,7 +62,7 @@ export function updateProjectTeam(
   }
   groups.store.put(next)
   groups.changed()
-  if (action.kind !== 'configure') {
+  if (!['configure', 'saveFlow', 'removeFlow', 'planFlow'].includes(action.kind)) {
     scheduleTeam(groups, group.id)
   }
   return next

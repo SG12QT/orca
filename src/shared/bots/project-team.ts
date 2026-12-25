@@ -31,8 +31,24 @@ const TaskDraft = lazyZodSchema(() =>
     threadId: z.string().min(1).optional()
   })
 )
+const flowRef = () => ({ id: z.string().uuid(), version: z.number().int().positive() })
+const flowBody = () => ({
+  name: z.string().trim().min(1).max(100),
+  steps: z
+    .array(TaskDraft.omit({ threadId: true }).extend({ checkpoint: z.boolean().optional() }))
+    .min(1)
+    .max(16)
+})
 export const TeamTask = lazyZodSchema(() =>
   TaskDraft.extend({
+    workflowName: z.string().optional(),
+    workflowVersion: taskNumber.optional(),
+    round: taskNumber.optional(),
+    replaces: taskNumber.optional(),
+    feedback: z.string().max(1000).optional(),
+    superseded: z.boolean().optional(),
+    paused: z.boolean().optional(),
+    checkpoint: z.boolean().optional(),
     auditId: z.string().uuid().optional(),
     workflowRunId: z.string().uuid().optional(),
     attempt: z.number().int().nonnegative().optional(),
@@ -46,11 +62,36 @@ export const TeamTask = lazyZodSchema(() =>
 )
 export type TeamTask = z.infer<typeof TeamTask>
 export const ProjectTeam = lazyZodSchema(() =>
-  TeamConfig.extend({ tasks: z.array(TeamTask).max(64).optional() })
+  TeamConfig.extend({
+    workflows: z
+      .array(z.object({ ...flowRef(), ...flowBody() }))
+      .max(12)
+      .optional(),
+    tasks: z.array(TeamTask).max(64).optional()
+  })
 )
 export type ProjectTeam = z.infer<typeof ProjectTeam>
 export const TeamAction = lazyZodSchema(() =>
   z.discriminatedUnion('kind', [
+    z.object({
+      kind: z.literal('saveFlow'),
+      ...flowBody(),
+      id: z.string().uuid().optional(),
+      version: taskNumber.optional()
+    }),
+    z.object({ kind: z.literal('removeFlow'), ...flowRef() }),
+    z.object({ kind: z.literal('planFlow'), ...flowRef(), threadId: z.string().min(1).optional() }),
+    z.object({
+      kind: z.literal('controlFlow'),
+      run: z.string().uuid(),
+      control: z.enum(['start', 'pause', 'resume', 'stop'])
+    }),
+    z.object({
+      kind: z.literal('rework'),
+      run: z.string().uuid(),
+      task: taskNumber,
+      reason: z.string().trim().min(1).max(1000)
+    }),
     z.object({ kind: z.literal('configure'), config: TeamConfig }),
     z.object({ kind: z.literal('create'), draft: TaskDraft }),
     z.object({ kind: z.literal('start'), id: taskNumber.optional() }),

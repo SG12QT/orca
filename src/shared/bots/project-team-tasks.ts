@@ -1,3 +1,4 @@
+import type { FlowAction } from './team-workflow'
 import type { BotGroupTurn } from './bot-group-schema'
 import { seatFor, type ProjectTeam, type TeamAction, type TeamTask } from './project-team'
 
@@ -9,6 +10,8 @@ export function readyTask(tasks: readonly TeamTask[], parallelism = 1) {
   return tasks.find(
     (t) =>
       t.status === 'waiting' &&
+      !t.paused &&
+      !t.superseded &&
       !running.some((other) => other.botId === t.botId) &&
       t.dependsOn.every((id) => tasks.some((p) => p.id === id && p.status === 'done'))
   )
@@ -35,11 +38,11 @@ export function taskVerdict(
 
 export function changeTasks(
   team: ProjectTeam,
-  action: Exclude<TeamAction, { kind: 'configure' }>
+  action: Exclude<TeamAction, { kind: 'configure' } | FlowAction>
 ): TeamTask[] {
   const tasks = team.tasks ?? []
   if (action.kind === 'clear') {
-    if (tasks.some((t) => !['done', 'cancelled'].includes(t.status))) {
+    if (tasks.some((t) => !t.superseded && !['done', 'cancelled'].includes(t.status))) {
       throw new Error('请先完成或取消剩余任务')
     }
     return []
@@ -109,7 +112,7 @@ export function changeTasks(
       throw new Error('没有待启动的任务')
     }
     return tasks.map((t) => {
-      if (t.status !== 'draft') {
+      if (t.status !== 'draft' || t.superseded) {
         return t
       }
       allowed(t.botId)
@@ -117,7 +120,7 @@ export function changeTasks(
     })
   }
   const current = tasks.find((t) => t.id === action.id)
-  if (!current) {
+  if (!current || current.superseded) {
     throw new Error('任务不存在')
   }
   function replace(status: TeamTask['status']): TeamTask[] {
@@ -126,6 +129,7 @@ export function changeTasks(
         ? {
             ...t,
             status,
+            paused: undefined,
             ...(status === 'waiting' ? { messageId: undefined, result: undefined } : {})
           }
         : t
