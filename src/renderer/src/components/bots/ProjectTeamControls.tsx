@@ -1,18 +1,10 @@
 import { useTranslate } from '@/i18n/use-translate'
 import { useState } from 'react'
-import { Users, MessagesSquare, ListChecks } from 'lucide-react'
+import { TeamPageNav, type TeamPage } from './TeamPageNav'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter
-} from '@/components/ui/dialog'
 import {
   Select,
   SelectTrigger,
@@ -36,8 +28,14 @@ import { ProjectContextDialog } from './ProjectContextDialog'
 import { ProjectTaskBoard } from './ProjectTaskBoard'
 import { BotAvatar } from './BotAvatar'
 
-type Props = { group: BotGroup; threadId?: string; onChange: (next: BotGroup) => void }
-export function ProjectTeamControls({ group, onChange, threadId }: Props) {
+type Props = {
+  page: TeamPage
+  navigate: (page: TeamPage) => void
+  group: BotGroup
+  threadId?: string
+  onChange: (next: BotGroup) => void
+}
+export function ProjectTeamControls({ group, onChange, threadId, page, navigate }: Props) {
   const t = useTranslate()
   const approvals = {
     ask: t('projectTeam.ask', 'Ask for approval'),
@@ -55,7 +53,7 @@ export function ProjectTeamControls({ group, onChange, threadId }: Props) {
   const [draft, setDraft] = useState<TeamConfig>()
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const execution = group.team?.mode === 'execution'
+
   async function save(teamAction: TeamAction) {
     if (saving) {
       return false
@@ -74,7 +72,10 @@ export function ProjectTeamControls({ group, onChange, threadId }: Props) {
         return false
       }
       onChange(result.group)
-      setDraft(undefined)
+      if (teamAction.kind === 'configure') {
+        setDraft(undefined)
+        navigate('chat')
+      }
       setSaving(false)
       return true
     } catch (e) {
@@ -96,6 +97,10 @@ export function ProjectTeamControls({ group, onChange, threadId }: Props) {
     }
   }
   function configure() {
+    navigate('roles')
+    if (draft) {
+      return
+    }
     setError('')
     void callBotRpc<{ teamParallel?: boolean }>(group, 'bots.groups.list', {})
       .then((r) => setAdvanced(!!r.teamParallel))
@@ -108,47 +113,64 @@ export function ProjectTeamControls({ group, onChange, threadId }: Props) {
       seats: group.members.map((m) => seatFor(group.team, m.botId))
     })
   }
+  const [visited, visit] = useState(false)
   return (
-    <div className="flex shrink-0 flex-wrap items-center justify-center gap-1 border-b px-2 py-1 text-xs">
-      <Button size="xs" variant="secondary" onClick={configure}>
-        {execution ? <ListChecks /> : <MessagesSquare />}
-        {execution
-          ? t('projectTeam.execution', 'Execution mode')
-          : t('projectTeam.discussion', 'Discussion mode')}
-      </Button>
-      <Button size="xs" variant="ghost" onClick={configure}>
-        <Users />
-        {t('projectTeam.roles', 'Member roles')}
-      </Button>
-      <ProjectContextDialog key={group.id} group={group} bots={bots} />
-      <ProjectTaskBoard
-        group={group}
-        bots={bots}
-        threadId={threadId}
-        save={save}
-        saving={saving}
-        error={error}
-        configure={configure}
-      />
-      <Dialog
-        open={!!draft}
-        onOpenChange={(open) => {
-          if (!open && !saving) {
-            setDraft(undefined)
+    <>
+      <TeamPageNav
+        execution={group.team?.mode === 'execution'}
+        page={page}
+        navigate={(next) => {
+          if (next === 'roles') {
+            configure()
+            return
           }
+          if (next === 'context') {
+            visit(true)
+          }
+          navigate(next)
         }}
-      >
+      />
+      <section hidden={page !== 'context'} className="min-h-0 flex-1 overflow-auto p-5">
+        {visited && (
+          <ProjectContextDialog
+            group={group}
+            bots={bots}
+            onBack={() => {
+              visit(false)
+              navigate('chat')
+            }}
+            onSaved={() => {
+              visit(false)
+              navigate('chat')
+            }}
+          />
+        )}
+      </section>
+      <section hidden={page !== 'board'} className="min-h-0 flex-1 overflow-auto p-5">
+        <ProjectTaskBoard
+          group={group}
+          bots={bots}
+          threadId={threadId}
+          save={save}
+          saving={saving}
+          error={error}
+          configure={configure}
+        />
+      </section>
+      <section hidden={page !== 'roles'} className="min-h-0 flex-1 overflow-auto p-5">
         {draft && (
-          <DialogContent scrollable className="max-h-[85vh] sm:max-w-2xl">
-            <DialogHeader>
-              <DialogTitle>{t('projectTeam.rolesTitle', 'Team mode and roles')}</DialogTitle>
-              <DialogDescription>
+          <div className="mx-auto w-full max-w-3xl space-y-5">
+            <header>
+              <h2 className="text-lg font-semibold">
+                {t('projectTeam.rolesTitle', 'Team mode and roles')}
+              </h2>
+              <p className="text-sm text-muted-foreground">
                 {t(
                   'projectTeam.rolesHelp',
                   'These settings apply to the whole team. Use messages for discussion and start tasks from the board. Saving returns queued tasks to draft.'
                 )}
-              </DialogDescription>
-            </DialogHeader>
+              </p>
+            </header>
             <div className="flex gap-1 rounded-lg bg-muted p-1">
               {(['discussion', 'execution'] as const).map((mode) => (
                 <Button
@@ -258,7 +280,11 @@ export function ProjectTeamControls({ group, onChange, threadId }: Props) {
                   <div className="flex items-center gap-2 text-sm">
                     <BotAvatar bot={bot} className="size-5" />
                     <strong className="truncate">{bot.name}</strong>
-                    <span className="text-xs text-muted-foreground">{bot.agent}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {[bot.agent, bot.launch?.model, bot.paused ? '已暂停' : '']
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
                   </div>
                   <div className="grid gap-2 sm:grid-cols-3">
                     <Input
@@ -333,8 +359,15 @@ export function ProjectTeamControls({ group, onChange, threadId }: Props) {
                 {error}
               </p>
             )}
-            <DialogFooter>
-              <Button variant="ghost" disabled={saving} onClick={() => setDraft(undefined)}>
+            <div className="flex justify-end gap-2 border-t pt-4">
+              <Button
+                variant="ghost"
+                disabled={saving}
+                onClick={() => {
+                  setDraft(undefined)
+                  navigate('chat')
+                }}
+              >
                 {t('projectTeam.cancel', 'Cancel')}
               </Button>
               <Button
@@ -346,10 +379,10 @@ export function ProjectTeamControls({ group, onChange, threadId }: Props) {
               >
                 {t('projectTeam.saveSettings', 'Save settings')}
               </Button>
-            </DialogFooter>
-          </DialogContent>
+            </div>
+          </div>
         )}
-      </Dialog>
-    </div>
+      </section>
+    </>
   )
 }

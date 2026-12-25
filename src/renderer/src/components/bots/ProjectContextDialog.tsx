@@ -1,18 +1,9 @@
 import { useTranslate } from '@/i18n/use-translate'
 import { useEffect, useState } from 'react'
-import { BookOpen } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter
-} from '@/components/ui/dialog'
 import {
   Select,
   SelectContent,
@@ -27,7 +18,7 @@ import type { ProjectContextView, TeamContext } from '../../../../shared/bots/pr
 import { KnowledgeReview } from './KnowledgeReview'
 import { botErrorText } from './bot-presentation'
 
-type Props = { group: BotGroup; bots: readonly Bot[]; onSaved?: () => void; onBack?: () => void }
+type Props = { group: BotGroup; bots: readonly Bot[]; onSaved?: () => void; onBack: () => void }
 type Result = { teamContext?: ProjectContextView }
 export function ProjectContextDialog({ group, bots, onSaved, onBack }: Props) {
   const t = useTranslate()
@@ -36,7 +27,7 @@ export function ProjectContextDialog({ group, bots, onSaved, onBack }: Props) {
     'Update Orca on the project host to manage skills and memory.'
   )
 
-  const [scope, setScope] = useState(onBack ? 'shared' : '')
+  const [scope, setScope] = useState('shared')
   const [view, setView] = useState<ProjectContextView>()
   const [draft, setDraft] = useState<TeamContext>()
   const [saving, setSaving] = useState(false)
@@ -241,7 +232,7 @@ export function ProjectContextDialog({ group, bots, onSaved, onBack }: Props) {
   )
   const actions = (
     <>
-      <Button variant="outline" disabled={saving} onClick={onBack ?? (() => change(''))}>
+      <Button variant="outline" disabled={saving} onClick={onBack}>
         {dirty ? t('projectTeam.discard', 'Discard changes') : t('projectTeam.close', 'Close')}
       </Button>
       <Button disabled={!dirty || saving} onClick={() => void save()}>
@@ -251,39 +242,13 @@ export function ProjectContextDialog({ group, bots, onSaved, onBack }: Props) {
       </Button>
     </>
   )
-  if (onBack) {
-    return (
-      <div className="mx-auto w-full max-w-3xl space-y-5">
-        <h2 className="text-lg font-semibold">{title}</h2>
-        <p className="text-sm text-muted-foreground">{help}</p>
-        {fields}
-        <div className="flex justify-end gap-2 border-t pt-4">{actions}</div>
-      </div>
-    )
-  }
+
   return (
-    <>
-      <Button size="xs" variant="ghost" onClick={() => change('shared')}>
-        <BookOpen />
-        {t('projectTeam.context', 'Skills and memory')}
-      </Button>
-      <Dialog
-        open={!!scope}
-        onOpenChange={(open) => {
-          if (!open && !saving && !dirty) {
-            change('')
-          }
-        }}
-      >
-        <DialogContent scrollable className="max-h-[85vh]">
-          <DialogHeader>
-            <DialogTitle>{title}</DialogTitle>
-            <DialogDescription>{help}</DialogDescription>
-          </DialogHeader>
-          {fields}
-          <DialogFooter>{actions}</DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
+    <div className="mx-auto w-full max-w-3xl space-y-5">
+      <h2 className="text-lg font-semibold">{title}</h2>
+      <p className="text-sm text-muted-foreground">{help}</p>
+      {fields}
+      <div className="flex justify-end gap-2 border-t pt-4">{actions}</div>
+    </div>
   )
 }

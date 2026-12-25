@@ -1,15 +1,8 @@
 import { useTranslate } from '@/i18n/use-translate'
 import { useState } from 'react'
-import { ClipboardList, Play, Plus, Square } from 'lucide-react'
+import { Play, Plus, Square } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription
-} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import {
@@ -49,7 +42,6 @@ export function ProjectTaskBoard({ group, bots, threadId, save, saving, error, c
     cancelled: t('projectTeam.cancelled', 'Cancelled')
   }
 
-  const [open, setOpen] = useState(false)
   const [creating, setCreating] = useState(false)
   const [title, setTitle] = useState('')
   const [detail, setDetail] = useState('')
@@ -193,170 +185,154 @@ export function ProjectTaskBoard({ group, bots, threadId, save, saving, error, c
     )
   }
   return (
-    <>
-      <Button size="xs" variant="ghost" onClick={() => setOpen(true)}>
-        <ClipboardList />
-        {t('projectTeam.board', 'Task board')} {tasks.length > 0 && `${done}/${tasks.length}`}
-      </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent scrollable className="max-h-[85vh] sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>
-              {t('projectTeam.boardTitle', 'Task board ·')} {group.name}
-            </DialogTitle>
-            <DialogDescription>
-              {t(
-                'projectTeam.boardHelp',
-                'Tasks run one at a time. Once all prerequisites succeed and report completion, the next member receives their results. Confirm unclear reports manually.'
-              )}
-            </DialogDescription>
-          </DialogHeader>
-          {(stopError || error) && (
-            <p role="alert" className="text-sm text-destructive">
-              {stopError || error}
-            </p>
+    <div className="mx-auto w-full max-w-4xl space-y-4">
+      {' '}
+      <header>
+        <h2 className="text-lg font-semibold">
+          {t('projectTeam.boardTitle', 'Task board ·')} {group.name} · {done}/{tasks.length}
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          {t(
+            'projectTeam.boardHelp',
+            'Tasks run one at a time. Once all prerequisites succeed and report completion, the next member receives their results. Confirm unclear reports manually.'
           )}
-          {!canCreate ? (
-            <div className="flex items-center justify-between gap-2 rounded-lg bg-muted p-3 text-sm">
-              <span>
-                {execution
-                  ? t('projectTeam.needWorker', 'Give a member review or execution access first.')
-                  : t('projectTeam.needExecution', 'Switch to execution mode to assign tasks.')}
-              </span>
+        </p>
+      </header>
+      {(stopError || error) && (
+        <p role="alert" className="text-sm text-destructive">
+          {stopError || error}
+        </p>
+      )}
+      {!canCreate ? (
+        <div className="flex items-center justify-between gap-2 rounded-lg bg-muted p-3 text-sm">
+          <span>
+            {execution
+              ? t('projectTeam.needWorker', 'Give a member review or execution access first.')
+              : t('projectTeam.needExecution', 'Switch to execution mode to assign tasks.')}
+          </span>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              configure()
+            }}
+          >
+            {t('projectTeam.assign', 'Set roles')}
+          </Button>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={() => setCreating(!creating)}
+          >
+            <Plus />
+            {t('projectTeam.newTask', 'New task')}
+          </Button>
+          {tasks.some((t) => t.status === 'draft') && (
+            <Button size="sm" disabled={busy} onClick={() => void save({ kind: 'start' })}>
+              <Play />
+              {t('projectTeam.startDrafts', 'Start all drafts')}
+            </Button>
+          )}
+          {tasks.length > 0 &&
+            tasks.every((t) => t.status === 'done' || t.status === 'cancelled') && (
               <Button
                 size="sm"
-                variant="outline"
-                onClick={() => {
-                  setOpen(false)
-                  configure()
-                }}
-              >
-                {t('projectTeam.assign', 'Set roles')}
-              </Button>
-            </div>
-          ) : (
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                size="sm"
-                variant="outline"
+                variant="ghost"
                 disabled={busy}
-                onClick={() => setCreating(!creating)}
+                onClick={() => void save({ kind: 'clear' })}
               >
-                <Plus />
-                {t('projectTeam.newTask', 'New task')}
+                {t('projectTeam.clearFinished', 'Clear finished tasks')}
               </Button>
-              {tasks.some((t) => t.status === 'draft') && (
-                <Button size="sm" disabled={busy} onClick={() => void save({ kind: 'start' })}>
-                  <Play />
-                  {t('projectTeam.startDrafts', 'Start all drafts')}
-                </Button>
-              )}
-              {tasks.length > 0 &&
-                tasks.every((t) => t.status === 'done' || t.status === 'cancelled') && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={busy}
-                    onClick={() => void save({ kind: 'clear' })}
-                  >
-                    {t('projectTeam.clearFinished', 'Clear finished tasks')}
-                  </Button>
-                )}
-            </div>
+            )}
+        </div>
+      )}
+      {creating && canCreate && (
+        <div className="space-y-3 rounded-lg border p-3">
+          <Input
+            aria-label={t('projectTeam.taskName', 'Task name')}
+            placeholder={t('projectTeam.taskName', 'Task name')}
+            maxLength={160}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+          <Textarea
+            aria-label={t('projectTeam.details', 'Task details')}
+            placeholder={t(
+              'projectTeam.criteria',
+              'Instructions and acceptance criteria (optional)'
+            )}
+            maxLength={3000}
+            value={detail}
+            onChange={(e) => setDetail(e.target.value)}
+          />
+          <Select value={choice} onValueChange={setAssignee}>
+            <SelectTrigger aria-label={t('projectTeam.assignee', 'Assignee')} className="w-full">
+              <SelectValue placeholder={t('projectTeam.choose', 'Choose an assignee')} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="auto">
+                {t('projectTeam.smart', 'Match by role and workload')}
+                {assigned && ` · ${assigned.name}`}
+              </SelectItem>
+              {choices.map((b) => (
+                <SelectItem value={b.id} key={b.id}>
+                  {b.name} · {seatFor(team, b.id).role}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {tasks.some((t) => t.status !== 'cancelled') && (
+            <fieldset className="max-h-36 space-y-2 overflow-y-auto scrollbar-sleek text-sm">
+              <legend className="text-xs text-muted-foreground">
+                {t('projectTeam.prerequisites', 'Prerequisites (choose any)')}
+              </legend>
+              {tasks
+                .filter((t) => t.status !== 'cancelled')
+                .map((t) => (
+                  <label key={t.id} className="flex items-center gap-2">
+                    <Checkbox
+                      checked={deps.includes(t.id)}
+                      onCheckedChange={(checked) =>
+                        setDeps((old) => (checked ? [...old, t.id] : old.filter((n) => n !== t.id)))
+                      }
+                    />
+                    <span className="truncate">
+                      #{t.id} {t.title}
+                    </span>
+                  </label>
+                ))}
+            </fieldset>
           )}
-          {creating && canCreate && (
-            <div className="space-y-3 rounded-lg border p-3">
-              <Input
-                aria-label={t('projectTeam.taskName', 'Task name')}
-                placeholder={t('projectTeam.taskName', 'Task name')}
-                maxLength={160}
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-              />
-              <Textarea
-                aria-label={t('projectTeam.details', 'Task details')}
-                placeholder={t(
-                  'projectTeam.criteria',
-                  'Instructions and acceptance criteria (optional)'
-                )}
-                maxLength={3000}
-                value={detail}
-                onChange={(e) => setDetail(e.target.value)}
-              />
-              <Select value={choice} onValueChange={setAssignee}>
-                <SelectTrigger
-                  aria-label={t('projectTeam.assignee', 'Assignee')}
-                  className="w-full"
-                >
-                  <SelectValue placeholder={t('projectTeam.choose', 'Choose an assignee')} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="auto">
-                    {t('projectTeam.smart', 'Match by role and workload')}
-                    {assigned && ` · ${assigned.name}`}
-                  </SelectItem>
-                  {choices.map((b) => (
-                    <SelectItem value={b.id} key={b.id}>
-                      {b.name} · {seatFor(team, b.id).role}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {tasks.some((t) => t.status !== 'cancelled') && (
-                <fieldset className="max-h-36 space-y-2 overflow-y-auto scrollbar-sleek text-sm">
-                  <legend className="text-xs text-muted-foreground">
-                    {t('projectTeam.prerequisites', 'Prerequisites (choose any)')}
-                  </legend>
-                  {tasks
-                    .filter((t) => t.status !== 'cancelled')
-                    .map((t) => (
-                      <label key={t.id} className="flex items-center gap-2">
-                        <Checkbox
-                          checked={deps.includes(t.id)}
-                          onCheckedChange={(checked) =>
-                            setDeps((old) =>
-                              checked ? [...old, t.id] : old.filter((n) => n !== t.id)
-                            )
-                          }
-                        />
-                        <span className="truncate">
-                          #{t.id} {t.title}
-                        </span>
-                      </label>
-                    ))}
-                </fieldset>
-              )}
-              <div className="flex justify-end gap-2">
-                <Button variant="ghost" size="sm" onClick={() => setCreating(false)}>
-                  {t('projectTeam.collapse', 'Collapse')}
-                </Button>
-                <Button
-                  size="sm"
-                  disabled={
-                    busy ||
-                    !title.trim() ||
-                    !choices.some((b) => b.id === assignee) ||
-                    deps.length > 12
-                  }
-                  onClick={() => void create()}
-                >
-                  {t('projectTeam.saveDraft', 'Save draft')}
-                </Button>
-              </div>
-            </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" size="sm" onClick={() => setCreating(false)}>
+              {t('projectTeam.collapse', 'Collapse')}
+            </Button>
+            <Button
+              size="sm"
+              disabled={
+                busy || !title.trim() || !choices.some((b) => b.id === assignee) || deps.length > 12
+              }
+              onClick={() => void create()}
+            >
+              {t('projectTeam.saveDraft', 'Save draft')}
+            </Button>
+          </div>
+        </div>
+      )}
+      {tasks.length ? (
+        <ol className="space-y-2">{tasks.map(card)}</ol>
+      ) : (
+        <p className="py-6 text-center text-sm text-muted-foreground">
+          {t(
+            'projectTeam.noTasks',
+            'No tasks yet. Create a development task, then add a review task that depends on it.'
           )}
-          {tasks.length ? (
-            <ol className="space-y-2">{tasks.map(card)}</ol>
-          ) : (
-            <p className="py-6 text-center text-sm text-muted-foreground">
-              {t(
-                'projectTeam.noTasks',
-                'No tasks yet. Create a development task, then add a review task that depends on it.'
-              )}
-            </p>
-          )}
-        </DialogContent>
-      </Dialog>
-    </>
+        </p>
+      )}
+    </div>
   )
 }
