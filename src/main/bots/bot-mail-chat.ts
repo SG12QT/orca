@@ -6,11 +6,12 @@ import type { BotGroupMember } from '../../shared/bots/bot-group'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { closeStructuredAgentSessionChild } from '../runtime/agent-session/lifecycle/structured-agent-session-close'
 import { readAgentSessionRecordStore } from '../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
-import { botChatTakingMail, botChatTakingMailNow } from '../runtime/rpc/methods/bots-chats'
+import { botChatMailReach, botChatTakingMail, botChatTakingMailNow } from '../runtime/rpc/methods/bots-chats'
 import { runtimeBotChats } from './bot-chat-session'
 import { handOverBotChatToHome, isBotHandoverSuppressed } from './bot-side-chat-handover'
 import { botHomeOfChat } from './bot-conversation-acts-for'
 import { botHome } from '../../shared/bots/bot-home-of'
+import type { BotItemRecord } from './bot-items-schema'
 
 /** The session mail for `chatId` reaches; its person's Home Chat once that chat takes none (a room
  *  deleted or left, a chat closed), so item changes and worker reports are never left without a reader. */
@@ -52,6 +53,21 @@ export function botMailSessionStillCurrent(
     botChatTakingMailNow(runtime, bot, chatId) ?? (home && botChatTakingMailNow(runtime, bot, home))
   // The saved Home id can still name a retired chat while a reset creates its successor.
   return !!recipient && recipient.sessionId === sessionId
+}
+
+/** The session an item's Chat link opens: the current Home Chat once the Home Chat it came from is
+ *  confirmed closed, else the item's own chat. */
+export async function botItemChatOpenTarget(
+  runtime: Parameters<typeof botChatMailReach>[0],
+  bot: Bot,
+  { chatId, source }: Pick<BotItemRecord, 'chatId' | 'source'>
+): Promise<string> {
+  const home = botHome(bot, 'owner')
+  if (source.kind !== 'home' || !home) {
+    return chatId
+  }
+  const reach = await botChatMailReach(runtime, bot, chatId)
+  return reach.kind === 'closed' ? home : chatId
 }
 
 /** Closes a room member's chat. The workers it started still report, so its Runs go to the chat
