@@ -21,6 +21,13 @@ export const BotGroupCreate = lazyZodSchema(() =>
     botIds: z.array(z.string().min(1)).min(1).max(32),
     remoteBots: RemoteBots.optional(),
     teamWorkspaceId: z.string().min(1).max(32768).optional(),
+    unitRef: z
+      .object({
+        id: z.string().uuid(),
+        version: z.number().int().nonnegative(),
+        execute: z.boolean()
+      })
+      .optional(),
     openTab: z.boolean().optional()
   })
 )

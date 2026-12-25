@@ -1,0 +1,102 @@
+import { randomUUID } from 'node:crypto'
+import type { Bot } from '../../shared/bot-types'
+import { getRepoIdFromWorktreeId } from '../../shared/worktree/id'
+import type { Library, Unit } from '../../shared/bots/leader-schema'
+import { commandTeam } from '../../shared/bots/leader-engine'
+import { checkConfig, type ProjectTeam } from '../../shared/bots/project-team'
+import { teamUnits } from './team-units'
+
+type Staff = Pick<Bot, 'id' | 'teamRepoId' | 'teamParentId' | 'agent'>
+export function projectUnit(
+  catalog: Library,
+  ref: { id: string; version: number; execute: boolean },
+  bots: Staff[],
+  repo: string
+): ProjectTeam {
+  const u = catalog.units.find((v) => v.id === ref.id)
+  if (!u || catalog.version !== ref.version) {
+    throw new Error('团队已更新，请重新打开项目团队')
+  }
+  const map = new Map(bots.map((b) => [b.teamParentId, b]))
+  if (bots.length !== u.positions.length || map.size !== bots.length) {
+    throw new Error('团队成员与名录不一致')
+  }
+  const positions = u.positions.map(({ botId, role }) => {
+    const b = map.get(botId)
+    if (!b || b.teamRepoId !== repo) {
+      throw new Error('仅可关联当前项目对应的衍生成员')
+    }
+    return { botId: b.id, role }
+  })
+  const leader = map.get(u.leader)!.id
+  const workers = ref.execute
+    ? u.positions.filter((p) => p.executor && p.botId !== u.leader).map((p) => map.get(p.botId)!.id)
+    : []
+  const team = commandTeam(
+    { seats: [], mode: 'discussion' },
+    {
+      op: 'bind',
+      unit: { name: u.name, area: u.area, positions, leader },
+      workers,
+      policy: u.policy ?? 'select',
+      parallelism: u.parallelism ?? 2
+    },
+    randomUUID
+  )
+  checkConfig(team, bots)
+  team.office!.unitId = u.id
+  return team
+}
+export async function bindUnit(
+  ref: { id: string; version: number; execute: boolean } | undefined,
+  bots: Staff[],
+  workspace?: string
+) {
+  if (!ref) {
+    return undefined
+  }
+  if (!workspace) {
+    throw new Error('请选择团队工作的项目')
+  }
+  return projectUnit(
+    await teamUnits({ action: 'units' }),
+    ref,
+    bots,
+    getRepoIdFromWorktreeId(workspace)
+  )
+}
+
+export function scopedProfile(unit: Unit | undefined, bot: Staff, repo: string) {
+  if (!unit || !bot.teamParentId || bot.teamRepoId !== repo) {
+    return undefined
+  }
+  const p = unit.positions.find((x) => x.botId === bot.teamParentId)
+  if (!p) {
+    return undefined
+  }
+  return {
+    name: unit.name,
+    area: unit.area,
+    role: p.role,
+    duty: p.duty,
+    teamMemory: unit.memory,
+    memberMemory: p.memory,
+    skills: unit.skills
+  }
+}
+export async function inheritedUnit(
+  team: ProjectTeam | undefined,
+  bot: Staff | undefined,
+  repo: string
+) {
+  const id = team?.office?.unitId
+  if (!id || !bot || !team?.seats.some((s) => s.botId === bot.id)) {
+    return undefined
+  }
+  const { units } = await teamUnits({ action: 'units' })
+  return scopedProfile(
+    units.find((u) => u.id === id),
+    bot,
+    repo
+  )
+}

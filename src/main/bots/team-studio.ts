@@ -96,7 +96,7 @@ export async function studioQuery(
   if (params.action === 'units') {
     const { teamUnits } = await import('./team-units')
     runtime.bots.assertEnabled()
-    return teamUnits(params)
+    return teamUnits(params, params.change ? runtime.bots.list() : undefined)
   }
   if (params.action === 'usage') {
     const { usagePage } = await import('../usage/model-usage-ledger')

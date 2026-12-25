@@ -5,11 +5,27 @@ const id = z.string().min(1).max(256)
 const number = z.number().int().positive()
 export const Unit = z
   .object({
+    id: z.string().uuid().optional(),
     name: short,
+    memory: z.string().max(4500).optional(),
+    skills: z
+      .array(z.object({ name: short, text: z.string().trim().min(1).max(3000) }))
+      .max(8)
+      .optional(),
+    policy: z.enum(['all', 'select', 'none']).optional(),
+    parallelism: z.number().int().min(1).max(4).optional(),
     area: z.string().trim().min(1).max(200),
     leader: id,
     positions: z
-      .array(z.object({ botId: id, role }))
+      .array(
+        z.object({
+          botId: id,
+          role,
+          duty: z.string().max(1000).optional(),
+          memory: z.string().max(1500).optional(),
+          executor: z.boolean().optional()
+        })
+      )
       .min(2)
       .max(32)
   })
@@ -38,6 +54,7 @@ export const unitRequest = z
   .strict()
 const policy = z.enum(['select', 'all', 'none'])
 export const Office = z.object({
+  unitId: z.string().uuid().optional(),
   name: short,
   area: z.string().trim().min(1).max(200),
   leader: id,

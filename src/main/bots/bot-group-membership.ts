@@ -1,3 +1,4 @@
+import { bindUnit } from './organization-unit'
 import { canJoinTeam } from '../../shared/bots/team-scope'
 import { startMembers, closeSessions, withFormerSessions } from './bot-group-seat-sessions'
 import { BotFailureError } from '../../shared/bots/bot-failure-copy'
@@ -62,6 +63,7 @@ export async function createBotGroup(
     : undefined
   const remoteMembers = await remote.resolveNewGroupRemoteMembers(groups, bots, input)
   const id = randomUUID()
+  const team = await bindUnit(input.unitRef, bots, input.teamWorkspaceId)
   const members = await startMembers(groups, bots, teamWorkspace)
   let home: Awaited<ReturnType<typeof groups.runtime.bots.createGroupHome>> | null = null
   try {
@@ -74,7 +76,7 @@ export async function createBotGroup(
       ...home,
       members,
       ...(remoteMembers.length > 0 ? { remoteMembers } : {}),
-      ...(teamWorkspace ? { teamWorkspace } : {}),
+      ...(teamWorkspace ? { teamWorkspace, team } : {}),
       replyMode: teamWorkspace ? { kind: 'all' } : { kind: 'bot', botId: bots[0].id },
       createdAt: Date.now()
     }

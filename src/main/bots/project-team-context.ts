@@ -1,3 +1,4 @@
+import { inheritedUnit } from './organization-unit'
 import type { BotGroup } from '../../shared/bots/bot-group'
 import type {
   TeamContext,
@@ -100,6 +101,7 @@ export async function projectTurnContext(
       bot?.id === botId && (!bot.teamRepoId || bot.teamRepoId === repo)
         ? await activeCapabilities(botsRootFolder(), botId)
         : undefined,
+    organizationProfile: await inheritedUnit(group.team, bot?.id === botId ? bot : undefined, repo),
     projectMemory: shared.memory,
     projectReferences: shared.resources,
     memberMemory: personal.memory,

@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+import type { Bot } from '../../shared/bot-types'
 import { mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { z } from 'zod'
@@ -7,7 +9,7 @@ import { durableWriteTempPath, writeFileDurable } from '../filesystem/durable-fi
 import { botsRootFolder } from './bot-home'
 const queues = new Map<string, Promise<void>>()
 // Units contain positions only. Each project must grant its own access.
-export function teamUnits(request: z.infer<typeof unitRequest>) {
+export function teamUnits(request: z.infer<typeof unitRequest>, bots?: readonly Bot[]) {
   const root = botsRootFolder(),
     file = join(root, '.team-units.json')
   return runKeyedSerializedOperation(queues, file, async () => {
@@ -28,9 +30,28 @@ export function teamUnits(request: z.infer<typeof unitRequest>) {
     }
     const op = edit.operation,
       remove = 'remove' in op
-    const units = catalog.units.filter((u) => u.name !== (remove ? op.remove : op.name))
+    const prior = catalog.units.find((u) =>
+      remove ? u.name === op.remove : op.id ? u.id === op.id : u.name === op.name
+    )
+    const units = catalog.units.filter((u) => u !== prior)
     if (!remove) {
-      units.unshift(op)
+      if (
+        !bots ||
+        op.positions.some(
+          (p) =>
+            !bots.some((b) => b.id === p.botId && !b.teamRepoId && !b.projectId && !b.shareViewer)
+        )
+      ) {
+        throw new Error('团队名录只能使用当前主机的全局 Bot')
+      }
+      if ((op.id && !prior) || units.some((u) => u.name === op.name)) {
+        throw new Error('团队名称重复或已被删除')
+      }
+      const positions = op.positions.map((p) => ({
+        ...prior?.positions.find((old) => old.botId === p.botId),
+        ...p
+      }))
+      units.unshift({ ...prior, ...op, positions, id: prior?.id ?? randomUUID() })
     }
     const changed = Library.parse({ version: catalog.version + 1, units })
     await mkdir(root, { recursive: true })

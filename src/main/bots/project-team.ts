@@ -24,6 +24,13 @@ export function updateProjectTeam(
       groups.store.room(group.id, action.input.threadId)
     }
     const result = commandTeam(team, action.input, randomUUID)
+    if (action.input.op === 'bind' && result.office) {
+      const chosen = action.input.unit.id
+      if (chosen && chosen !== team.office?.unitId) {
+        throw new Error('请从项目新建讨论关联团队')
+      }
+      result.office.unitId = team.office?.unitId
+    }
     checkConfig(result, bots)
     const next = { ...group, revision: group.revision + 1, team: result }
     groups.store.put(next)
