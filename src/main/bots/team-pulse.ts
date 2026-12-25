@@ -25,15 +25,61 @@ export function teamPulse(groups: BotGroupRuntime) {
     )
   })
   return teams.map((group) => {
-    const latest = groups.store.readTeamHistory(group.id).events[0]
+    const { events } = groups.store.readTeamHistory(group.id)
+    const signals = events
+      .filter(
+        (e) =>
+          e.kind === 'dispatch' ||
+          e.kind === 'reply' ||
+          e.kind === 'running' ||
+          e.kind === 'accepted' ||
+          e.kind === 'done'
+      )
+      .slice(0, 32)
+      .map(
+        ({
+          at,
+          kind,
+          botId,
+          task,
+          key,
+          operation,
+          link,
+          senderId,
+          senderName,
+          attempt,
+          round,
+          replaces
+        }) => ({
+          at,
+          kind,
+          botId,
+          task,
+          key,
+          operation,
+          link,
+          senderId,
+          senderName,
+          attempt,
+          round,
+          replaces
+        })
+      )
     return {
       group,
-      updatedAt: latest?.at ?? group.createdAt,
+      signals,
+      capturedAt: Date.now(),
+      updatedAt: events[0]?.at ?? group.createdAt,
       active: pending.filter((e) => e.groupId === group.id),
       members: group.members.map(({ botId }) => ({
         id: botId,
         name: people.get(botId)?.name ?? '已退出成员',
-        agent: people.get(botId)?.agent
+        agent: people.get(botId)?.agent,
+        avatar: people.get(botId)?.avatar ?? null,
+        avatarColor: people.get(botId)?.avatarColor,
+        avatarOutfit: people.get(botId)?.avatarOutfit,
+        paused: people.get(botId)?.paused,
+        model: people.get(botId)?.launch?.model
       }))
     }
   })

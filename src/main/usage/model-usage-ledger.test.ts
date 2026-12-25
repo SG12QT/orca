@@ -28,6 +28,9 @@ it('stores only the last increment, deduplicates repeated provider frames and pr
       ledger.append(r)
       ledger.append({ ...r, session: 'another' })
     }
+    expect(ledger.forOperation('S', 'op')).toEqual({ tokens: 28, input: 20, output: 8 })
+    expect(ledger.forOperation('S', 'unknown')).toBeUndefined()
+    expect(ledger.forOperation('another', 'op')?.tokens).toBe(28)
     const { records } = ledger.page()
     expect(records).toHaveLength(4)
     expect(records.reduce((a, r) => a + r.total, 0)).toBe(56)

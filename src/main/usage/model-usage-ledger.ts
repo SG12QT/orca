@@ -15,6 +15,16 @@ export class UsageLedger {
       .prepare('INSERT OR IGNORE INTO model_usage(session,fact,payload) VALUES (?,?,?)')
       .run(record.session, record.id, JSON.stringify(record))
   }
+  forOperation(session: string, operation: string) {
+    const row = this.db
+      .prepare(`SELECT SUM(json_extract(payload,'$.total')) AS tokens,
+ SUM(json_extract(payload,'$.input')) AS input, SUM(json_extract(payload,'$.output')) AS output
+ FROM model_usage WHERE session=? AND json_extract(payload,'$.operation')=?`)
+      .get(session, operation)
+    return row?.tokens == null
+      ? undefined
+      : { tokens: Number(row.tokens), input: Number(row.input), output: Number(row.output) }
+  }
   page(before = Number.MAX_SAFE_INTEGER): UsagePage {
     const rows = this.db
       .prepare('SELECT seq,payload FROM model_usage WHERE seq<? ORDER BY seq DESC LIMIT 501')
@@ -136,4 +146,8 @@ export function acpUsage(
     level: 'turn',
     id: JSON.stringify([agent, operation, turn])
   }
+}
+
+export function operationUsage(session: string, operation: string) {
+  return ledger()?.forOperation(session, operation)
 }

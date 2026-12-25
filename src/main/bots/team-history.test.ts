@@ -1,3 +1,4 @@
+import { readStudioMember } from './team-studio'
 import { it, expect } from 'vitest'
 import type { BotGroup } from '../../shared/bots/bot-group'
 import SyncDatabase from '../sqlite/sync-database'
@@ -109,6 +110,11 @@ it('recovers a directed request on reopen and removes it from live activity exac
     const events = next.readTeamHistory('room').events
     expect(events.map((e) => e.kind)).toEqual(['reply', 'dispatch'])
     expect(JSON.stringify(events)).not.toContain('private content')
+    expect(readStudioMember(next, 'room', 'to').turns).toMatchObject([
+      { sender: 'Owner', body: 'private content', answer: 'done' }
+    ])
+    expect(() => readStudioMember(next, 'room', 'from')).toThrow('该成员不在此项目团队中')
+    expect(() => readStudioMember(next, 'other-room', 'to')).toThrow()
   } finally {
     db.close()
   }
