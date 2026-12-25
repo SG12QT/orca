@@ -1,3 +1,4 @@
+import { commandTeam } from '../../shared/bots/leader-engine'
 import { applyFlow, isFlowAction } from '../../shared/bots/team-workflow'
 import { randomUUID } from 'node:crypto'
 import { changeTasks } from '../../shared/bots/project-team-tasks'
@@ -18,6 +19,35 @@ export function updateProjectTeam(
   }
   const team = group.team ?? { mode: 'discussion', seats: [] }
   const tasks = team.tasks ?? []
+  if (action.kind === 'leader') {
+    if (action.input.op === 'say') {
+      groups.store.room(group.id, action.input.threadId)
+    }
+    const result = commandTeam(team, action.input, randomUUID)
+    checkConfig(result, bots)
+    const next = { ...group, revision: group.revision + 1, team: result }
+    groups.store.put(next)
+    groups.changed(group.id)
+    if (action.input.op !== 'bind') {
+      scheduleTeam(groups, group.id)
+    }
+    return next
+  }
+  if (team.office?.active) {
+    throw new Error('当前执行由负责人调度，请在负责人对话中操作')
+  }
+  if (action.kind === 'configure' && team.office) {
+    throw new Error('请在负责人页面配置团队岗位和权限')
+  }
+  if (
+    tasks.some((t) => t.directive) &&
+    (action.kind === 'clear' ||
+      (action.kind === 'start' && !action.id) ||
+      ('id' in action && tasks.some((t) => t.directive && t.id === action.id)) ||
+      ('run' in action && tasks.some((t) => t.directive && t.workflowRunId === action.run)))
+  ) {
+    throw new Error('请从负责人页面操作计划，保留历史产物')
+  }
   if (action.kind === 'configure') {
     checkConfig(action.config, bots)
     if (tasks.some((t) => t.status === 'running')) {

@@ -1,3 +1,4 @@
+import { unitRequest } from './leader-schema'
 import * as z from 'zod'
 import { hubCommand } from './role-package'
 import { capabilityCommand } from './project-capabilities'
@@ -42,6 +43,14 @@ export const LibraryCatalog = z.object({
 })
 export const ProjectResources = lazyZodSchema(() =>
   z.discriminatedUnion('action', [
+    unitRequest,
+    z
+      .object({
+        action: z.literal('delivery'),
+        groupId: z.string().min(1),
+        task: z.number().int().positive()
+      })
+      .strict(),
     z
       .object({
         action: z.literal('studioMember'),

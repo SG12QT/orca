@@ -38,7 +38,7 @@ export function taskVerdict(
 
 export function changeTasks(
   team: ProjectTeam,
-  action: Exclude<TeamAction, { kind: 'configure' } | FlowAction>
+  action: Exclude<TeamAction, { kind: 'configure' | 'leader' } | FlowAction>
 ): TeamTask[] {
   const tasks = team.tasks ?? []
   if (action.kind === 'clear') {

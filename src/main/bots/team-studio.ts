@@ -1,3 +1,4 @@
+import type { ProjectResources } from '../../shared/bots/project-resources'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { discoverStoredBotGroups } from './bot-group-runtime-registry'
 import { teamPulse } from './team-pulse'
@@ -87,14 +88,51 @@ export function readStudioMember(
 
 export async function studioQuery(
   runtime: OrcaRuntimeService,
-  params: { action: 'pulse' } | { action: 'studioMember'; groupId: string; memberId: string }
+  params: Extract<
+    ProjectResources,
+    { action: 'units' | 'delivery' | 'usage' | 'history' | 'pulse' | 'studioMember' }
+  >
 ) {
+  if (params.action === 'units') {
+    const { teamUnits } = await import('./team-units')
+    runtime.bots.assertEnabled()
+    return teamUnits(params)
+  }
+  if (params.action === 'usage') {
+    const { usagePage } = await import('../usage/model-usage-ledger')
+    return usagePage(params.before)
+  }
   const groups = runtime.bots.enabled() ? await discoverStoredBotGroups(runtime) : null
+  if (params.action === 'history') {
+    return groups?.store.readTeamHistory(params.groupId, params.before) ?? { events: [] }
+  }
   if (params.action === 'pulse') {
     return { teams: groups ? teamPulse(groups) : [] }
   }
   if (!groups) {
     throw new Error('团队不可用')
+  }
+  if (params.action === 'delivery') {
+    const g = groups.store.get(params.groupId)
+    const t = g.team?.tasks?.find((x) => x.id === params.task && x.directive)
+    const msg = t?.messageId ? groups.store.message(t.messageId) : null
+    if (
+      !g.teamWorkspace ||
+      !t ||
+      !msg ||
+      msg.groupId !== g.id ||
+      msg.threadId !== t.threadId ||
+      msg.teamTaskId !== t.id ||
+      msg.turns[0]?.botId !== t.botId
+    ) {
+      throw new Error('未找到对应的派工记录')
+    }
+    const turn = msg.turns[0]
+    return {
+      body: turn.reply ?? turn.error ?? t.result ?? '',
+      operation: turn.operationId,
+      request: msg.text
+    }
   }
   return readStudioMember(groups.store, params.groupId, params.memberId)
 }

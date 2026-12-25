@@ -112,7 +112,8 @@ export async function updateBotGroup(
     if (
       previous.teamWorkspace &&
       (input.botIds || input.remoteBots) &&
-      previous.team?.tasks?.some((t) => t.status === 'running' || t.status === 'waiting')
+      (previous.team?.office?.active ||
+        previous.team?.tasks?.some((t) => t.status === 'running' || t.status === 'waiting'))
     ) {
       throw new Error('请先结束队列中的任务再调整成员')
     }

@@ -58,17 +58,16 @@ export const BOT_GROUP_METHODS = [
     params: ProjectResources,
     handler: async (params, context) => {
       assertBotGroupOwner(context)
-      if (params.action === 'pulse' || params.action === 'studioMember') {
+      if (
+        params.action === 'units' ||
+        params.action === 'delivery' ||
+        params.action === 'pulse' ||
+        params.action === 'studioMember' ||
+        params.action === 'history' ||
+        params.action === 'usage'
+      ) {
         const { studioQuery } = await import('../../../bots/team-studio')
         return studioQuery(context.runtime, params)
-      }
-      if (params.action === 'usage') {
-        const { usagePage } = await import('../../../usage/model-usage-ledger')
-        return usagePage(params.before)
-      }
-      if (params.action === 'history') {
-        const groups = await discoverStoredBotGroups(context.runtime)
-        return groups?.store.readTeamHistory(params.groupId, params.before) ?? { events: [] }
       }
       if (params.action === 'hub') {
         const { roleLibrary, roleOperations } = await import('../../../bots/role-hub')
@@ -132,6 +131,7 @@ export const BOT_GROUP_METHODS = [
         teamHistory: true,
         teamWorkflows: true,
         teamStudio: true,
+        teamLeader: true,
         teamParallel: true,
         teamRemoteDiscussion: true,
         teamContext: true

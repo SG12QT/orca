@@ -1,3 +1,5 @@
+import { transitionTeam } from '../../shared/bots/leader-transition'
+import { leadPrompt } from '../../shared/bots/leader-engine'
 import { collect } from './project-review-inbox'
 import { botsRootFolder } from './bot-home'
 import { randomUUID } from 'node:crypto'
@@ -19,14 +21,16 @@ import { resolveTeamWorkspace } from './bot-group-workspace'
 import { requireStructuredHost } from './bot-chat-session'
 import { sliceTailAtCodeUnitLimit } from '../../shared/text/surrogate-safe-text-slice'
 
-function persist(groups: BotGroupRuntime, group: BotGroup, task: TeamTask) {
+function persist(groups: BotGroupRuntime, group: BotGroup, task: TeamTask, raw?: string) {
   if (!group.team) {
     throw new Error('团队已关闭')
   }
   const next = {
     ...group,
     revision: group.revision + 1,
-    team: { ...group.team, tasks: group.team.tasks?.map((t) => (t.id === task.id ? task : t)) }
+    team: task.directive
+      ? transitionTeam(group.team, task, raw, randomUUID)
+      : { ...group.team, tasks: group.team.tasks?.map((t) => (t.id === task.id ? task : t)) }
   }
   groups.store.put(next)
   return next
@@ -48,14 +52,19 @@ function settle(groups: BotGroupRuntime, group: BotGroup, task: TeamTask) {
   if (status === 'running') {
     return group
   }
-  const updated = persist(groups, group, {
-    ...task,
-    status,
-    result: sliceTailAtCodeUnitLimit(
-      turn.error || turn.reply || turn.outcome || '未收到完成报告',
-      1600
-    )
-  })
+  const updated = persist(
+    groups,
+    group,
+    {
+      ...task,
+      status,
+      result: sliceTailAtCodeUnitLimit(
+        turn.error || turn.reply || turn.outcome || '未收到完成报告',
+        1600
+      )
+    },
+    turn.reply ?? undefined
+  )
   if (
     status === 'done' &&
     task.digestFor &&
@@ -101,6 +110,9 @@ async function launch(
   if (!groups.ownsDatabase() || turns.length !== 1) {
     throw new Error('无法预留任务会话')
   }
+  if (task.directive) {
+    contexts.set(turns[0].operationId, '[]')
+  }
   const dependencies = group.team?.tasks
     ?.filter((t) => task.dependsOn.includes(t.id))
     .map((t) => ({ id: t.id, title: t.title, report: t.result?.slice(-1000) }))
@@ -129,6 +141,7 @@ async function launch(
         text: [
           `#${task.id} · ${task.title}`,
           task.detail,
+          task.directive && group.team ? leadPrompt(group.team, task) : undefined,
           task.feedback ? `返工要求（原步骤 #${task.replaces}）\n${task.feedback}` : undefined
         ]
           .filter(Boolean)
@@ -158,7 +171,7 @@ export function scheduleTeam(groups: BotGroupRuntime, groupId: string): void {
       }
     }
     if (current !== group) {
-      groups.changed()
+      groups.changed(groupId)
     }
     const task = readyTask(current.team?.tasks ?? [], current.team?.parallelism)
     if (!task) {

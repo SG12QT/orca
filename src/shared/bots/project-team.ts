@@ -1,3 +1,4 @@
+import { Office, directive, order } from './leader-schema'
 import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { agentChatPermissionModes } from '../agent-launch/permissions/agent-chat-permission-support'
@@ -41,6 +42,7 @@ const flowBody = () => ({
 })
 export const TeamTask = lazyZodSchema(() =>
   TaskDraft.extend({
+    directive: directive.optional(),
     workflowName: z.string().optional(),
     workflowVersion: taskNumber.optional(),
     round: taskNumber.optional(),
@@ -63,6 +65,7 @@ export const TeamTask = lazyZodSchema(() =>
 export type TeamTask = z.infer<typeof TeamTask>
 export const ProjectTeam = lazyZodSchema(() =>
   TeamConfig.extend({
+    office: Office.optional(),
     workflows: z
       .array(z.object({ ...flowRef(), ...flowBody() }))
       .max(12)
@@ -73,6 +76,7 @@ export const ProjectTeam = lazyZodSchema(() =>
 export type ProjectTeam = z.infer<typeof ProjectTeam>
 export const TeamAction = lazyZodSchema(() =>
   z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('leader'), input: order }),
     z.object({
       kind: z.literal('saveFlow'),
       ...flowBody(),
