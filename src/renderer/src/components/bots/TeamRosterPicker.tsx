@@ -4,7 +4,13 @@ import type { Bot } from '../../../../shared/bot-types'
 import { useTranslate } from '@/i18n/use-translate'
 import { botRefKey } from '@/lib/bot-hosts'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Button } from '@/components/ui/button'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select'
 import { BotAvatar } from './BotAvatar'
 import { useBotHostLabel } from './use-bot-host-label'
 import { useBotPurposes } from './use-bot-purposes'
@@ -15,8 +21,9 @@ type Props = {
   saving: boolean
   picked: string[]
   setPicked: Setter
-  derive: string[]
-  setDerive: Setter
+  origin: (bot: Bot) => Bot | undefined
+  globalIds: string[]
+  setGlobalIds: Setter
 }
 function toggle(set: Setter, key: string) {
   set((old) => (old.includes(key) ? old.filter((k) => k !== key) : [...old, key]))
@@ -27,8 +34,9 @@ function Member({
   saving,
   picked,
   setPicked,
-  derive,
-  setDerive,
+  origin,
+  globalIds,
+  setGlobalIds,
   purpose
 }: Omit<Props, 'bots'> & { bot: Bot; purpose?: string | null }) {
   const t = useTranslate()
@@ -36,14 +44,23 @@ function Member({
   const key = botRefKey(bot)
   const remote = bot.hostId !== hostId
   const active = picked.includes(key)
-  const deriveBot = derive.includes(bot.id)
+  const parent = origin(bot)
+  const useGlobal = !!parent && globalIds.includes(bot.id)
+  const scope = bot.teamRepoId
+    ? t('projectTeam.reuseMember', 'Use project bot')
+    : t('projectTeam.derive', 'Derive project bot')
   return (
     <div className="flex items-center gap-2 border-b px-3 py-2 last:border-0">
       <label className="flex min-w-0 flex-1 items-center gap-2">
         <Checkbox
           disabled={saving}
           checked={active}
-          onCheckedChange={() => toggle(setPicked, key)}
+          onCheckedChange={() => {
+            if (active) {
+              setGlobalIds((old) => old.filter((v) => v !== bot.id))
+            }
+            toggle(setPicked, key)
+          }}
         />
         <BotAvatar bot={bot} className="size-7" />
         <span className="min-w-0">
@@ -60,23 +77,36 @@ function Member({
         <span className="text-xs text-muted-foreground">
           {t('projectTeam.discuss', 'Discuss only')}
         </span>
-      ) : bot.teamRepoId ? (
-        <span className="text-xs text-muted-foreground">{t('projectTeam.local', 'Project')}</span>
+      ) : parent && active ? (
+        <Select
+          disabled={saving}
+          value={useGlobal ? 'global' : 'project'}
+          onValueChange={(v) =>
+            setGlobalIds((old) =>
+              v === 'global'
+                ? [...old.filter((id) => id !== bot.id), bot.id]
+                : old.filter((id) => id !== bot.id)
+            )
+          }
+        >
+          <SelectTrigger aria-label={bot.name} className="h-7 max-w-[48%] text-xs">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="project">{scope}</SelectItem>
+            <SelectItem value="global">
+              {t('projectTeam.global', 'Reuse global')} · {parent.name}
+            </SelectItem>
+          </SelectContent>
+        </Select>
       ) : (
-        !bot.projectId &&
-        active && (
-          <Button
-            size="xs"
-            variant="secondary"
-            aria-pressed={deriveBot}
-            disabled={saving}
-            onClick={() => toggle(setDerive, bot.id)}
-          >
-            {deriveBot
-              ? t('projectTeam.derive', 'Derive project bot')
+        <span className="shrink-0 text-xs text-muted-foreground">
+          {bot.teamRepoId
+            ? scope
+            : parent
+              ? t('projectTeam.autoDerive', 'Derive on creation')
               : t('projectTeam.global', 'Reuse global')}
-          </Button>
-        )
+        </span>
       )}
     </div>
   )

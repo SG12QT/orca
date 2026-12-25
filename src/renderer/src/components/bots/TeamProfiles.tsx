@@ -2,13 +2,13 @@ import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useTranslate } from '@/i18n/use-translate'
-import { createBot, refreshBotHost } from '@/lib/bot-catalog'
-import { callBotRpc, type BotOnHost } from '@/lib/bot-hosts'
+import { createBot, refreshBotHost, useBotsEnabled } from '@/lib/bot-catalog'
+import { callBotRpc, listBotHosts, type BotOnHost } from '@/lib/bot-hosts'
 import { getDiskBaselineSignature } from '../../../../shared/file-write/disk-baseline-signature'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import { toRuntimeWorktreeSelector } from '@/runtime/rpc/targets/runtime-worktree-selector'
 import type { Bot } from '../../../../shared/bot-types'
-import { useBotHostLabel } from './use-bot-host-label'
+import { useBotHostLabels } from './use-bot-host-label'
 import profiles from './team-profiles.json'
 
 type FileEntry = { path: string; content: string }
@@ -111,11 +111,65 @@ async function provision(
   }
 }
 
-type Props = BotOnHost & { busy: boolean; setBusy: (value: boolean) => void }
-export function TeamProfiles({ hostId, busy, setBusy }: Props) {
+type Props = { busy: boolean; setBusy: (value: boolean) => void }
+export default function TeamProfiles({ busy, setBusy }: Props) {
   const t = useTranslate()
-  const host = useBotHostLabel(hostId)
-  const [open, setOpen] = useState(false)
+  const enabled = useBotsEnabled()
+  const [hostId, choose] = useState<BotOnHost['hostId']>('local')
+  const [hosts, update] = useState(() => listBotHosts())
+  const ids = Array.from(new Set<BotOnHost['hostId']>(['local', ...hosts.map((h) => h.hostId)]))
+  const labels = useBotHostLabels(ids)
+  const label = (id: BotOnHost['hostId']) =>
+    id === 'local' ? t('projectTeam.kitLocal', 'This computer') : (labels.get(id) ?? id)
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto p-5 scrollbar-sleek">
+      <div className="mx-auto max-w-3xl space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-base font-semibold">
+            {t('projectTeam.kitOpen', 'Configure R&D bots')}
+          </h2>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => update(listBotHosts())}
+          >
+            {t('projectTeam.reload', 'Refresh')}
+          </Button>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {ids.map((id) => (
+            <Button
+              size="sm"
+              disabled={busy}
+              key={id}
+              aria-pressed={id === hostId}
+              variant={id === hostId ? 'secondary' : 'ghost'}
+              onClick={() => choose(id)}
+            >
+              {label(id)}
+            </Button>
+          ))}
+        </div>
+        {enabled && ids.includes(hostId) ? (
+          <Profiles
+            key={hostId}
+            hostId={hostId}
+            host={label(hostId)}
+            busy={busy}
+            setBusy={setBusy}
+          />
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {t('projectTeam.kitUnavailable', 'Enable Bots and select a connected host.')}
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}
+function Profiles({ hostId, host, busy, setBusy }: Props & BotOnHost & { host: string }) {
+  const t = useTranslate()
   const [selected, setSelected] = useState(() => profiles.map((p) => p.name))
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
@@ -160,23 +214,10 @@ export function TeamProfiles({ hostId, busy, setBusy }: Props) {
       setBusy(false)
     }
   }
-  if (!open) {
-    return (
-      <Button
-        data-team-kit=""
-        size="sm"
-        variant="outline"
-        disabled={busy}
-        onClick={() => setOpen(true)}
-      >
-        {t('projectTeam.kitOpen', 'Configure R&D bots')}
-      </Button>
-    )
-  }
   return (
     <section className="space-y-2 rounded-md border p-3" data-team-profiles="">
       <p className="text-sm font-medium">
-        {host} · {t('projectTeam.kitOpen', 'Configure R&D bots')}
+        {host} · {selected.length}/{profiles.length}
       </p>
       <p className="text-xs text-muted-foreground">
         {t(
@@ -205,8 +246,17 @@ export function TeamProfiles({ hostId, busy, setBusy }: Props) {
         </label>
       ))}
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="ghost" disabled={busy} onClick={() => setOpen(false)}>
-          {t('projectTeam.kitCancel', 'Back to members')}
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={busy}
+          onClick={() =>
+            setSelected(selected.length === profiles.length ? [] : profiles.map((p) => p.name))
+          }
+        >
+          {selected.length === profiles.length
+            ? t('projectTeam.kitClear', 'Clear selection')
+            : t('projectTeam.kitAll', 'Select all')}
         </Button>
         <Button
           size="sm"
@@ -214,7 +264,7 @@ export function TeamProfiles({ hostId, busy, setBusy }: Props) {
           disabled={busy || !selected.length}
           onClick={() => void run()}
         >
-          {t('projectTeam.kitApply', 'Create and sync skills')}
+          {t('projectTeam.kitApply', 'Create and sync skills')} · {host}
         </Button>
       </div>
       {status && (

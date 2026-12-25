@@ -6,15 +6,18 @@ import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useTranslate } from '@/i18n/use-translate'
 import { callBotRpc } from '@/lib/bot-hosts'
 
+const TeamProfiles = lazy(() => import('./TeamProfiles'))
 const RoleDesk = lazy(() => import('./RoleDesk'))
 const tabs = {
   library: '资源库',
   review: '待我审核',
   releases: '全局角色与版本',
-  delivery: '能力分发'
+  delivery: '能力分发',
+  kit: '配置研发 Bot'
 }
 export default function ResourceHubPage() {
   const [tab, change] = useState<keyof typeof tabs>('library')
+  const [configuring, setConfiguring] = useState(false)
   const request = useAppStoreKey('resourceCenterRequest')
   const t = useTranslate()
   const [phase, setPhase] = useState<'starting' | 'loading' | 'ready' | 'failed'>('starting')
@@ -97,15 +100,20 @@ export default function ResourceHubPage() {
             size="sm"
             variant={key === tab ? 'secondary' : 'ghost'}
             aria-pressed={key === tab}
+            disabled={configuring}
             onClick={() => change(key)}
           >
-            {tabs[key]}
+            {key === 'kit' ? t('projectTeam.kitOpen', 'Configure R&D bots') : tabs[key]}
           </Button>
         ))}
       </div>
       {tab !== 'library' && (
         <Suspense fallback={null}>
-          <RoleDesk key={tab} view={tab} />
+          {tab === 'kit' ? (
+            <TeamProfiles busy={configuring} setBusy={setConfiguring} />
+          ) : (
+            <RoleDesk key={tab} view={tab} />
+          )}
         </Suspense>
       )}
       <div hidden={tab !== 'library'} className="relative min-h-0 flex-1">

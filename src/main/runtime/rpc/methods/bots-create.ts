@@ -4,6 +4,7 @@ import { BotCreate } from '../../../../shared/rpc-contract/bots-params'
 import { botFirstKickoff } from '../../../../shared/bots/bot-import'
 import { botMadeForWorkspacesKickoff } from '../../../../shared/bots/bot-made-for-workspaces'
 import { getRepoIdFromWorktreeId } from '../../../../shared/worktree/id'
+import { resolveTeamMember } from '../../../bots/resolve-team-member'
 import { projectBotLaunch } from '../../../bots/project-bot-parent'
 import { runtimeBotChats } from '../../../bots/bot-chat-session'
 import { ownerOnly } from './bots-caller-gates'
@@ -18,7 +19,16 @@ export const BOT_CREATE_METHOD = defineMethod({
   share: 'not-shared',
   params: BotCreate,
   handler: async (
-    { handOff, takingOver, forGroup, fromOffer, fromShare, fromTemplate, ...params },
+    {
+      handOff,
+      takingOver,
+      forGroup,
+      fromOffer,
+      fromShare,
+      fromTemplate,
+      reuseTeamMember,
+      ...params
+    },
     context
   ) => {
     const { runtime } = context
@@ -73,6 +83,20 @@ export const BOT_CREATE_METHOD = defineMethod({
       }
       const { resolveBotWorkspace } = await import('../../../bots/bot-group-workspace')
       await resolveBotWorkspace(runtime, params.teamWorkspaceId)
+    }
+    if (reuseTeamMember) {
+      if (!params.teamWorkspaceId || !params.teamParentId || params.reuseFromRepoId !== undefined) {
+        throw new InvalidArgumentError('项目成员必须从全局 Bot 衍生')
+      }
+      const repo = getRepoIdFromWorktreeId(params.teamWorkspaceId)
+      const member = await resolveTeamMember(
+        runtime,
+        repo,
+        params.teamParentId,
+        () => runtime.bots.list(),
+        () => runtime.bots.create(params)
+      )
+      return { bot: member }
     }
     let bot
     if (fromShare) {

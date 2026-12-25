@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { botRefKey } from '@/lib/bot-hosts'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import { remoteRoster, isRelayedWslBotHost, mixable } from './bot-group-members-dialog-roster'
-import { TeamProfiles } from './TeamProfiles'
+import { teamProjectOptions } from '../../../../shared/bots/team-origins'
 import { TeamRosterPicker } from './TeamRosterPicker'
 import { MessagesSquare } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -36,12 +36,7 @@ import { botErrorText } from './bot-presentation'
 import { openCreatedBotGroup } from './bot-create-open'
 import type { TeamTarget } from './ProjectTeamMenu'
 
-const roles = [
-  { agent: 'codex', name: 'Codex' },
-  { agent: 'antigravity', name: 'AGY' },
-  { agent: 'opencode', name: 'OpenCode' }
-] as const
-type Role = (typeof roles)[number]['agent']
+import { IndependentTeamMembers, roles, type Role } from './IndependentTeamMembers'
 
 export default function ProjectTeamDialog({
   target,
@@ -70,7 +65,7 @@ export default function ProjectTeamDialog({
   const [model, setModel] = useState('cannbot/DeepSeek-V4.1-Flash')
   const [picked, setPicked] = useState<string[]>([])
   const [fresh, setFresh] = useState<Role[]>([])
-  const [derive, setDerive] = useState<string[]>([])
+  const [globalIds, setGlobalIds] = useState<string[]>([])
   const submitting = useRef(false)
   const suggested = `${sliceAtCodeUnitLimit(
     path?.split(/[\\/]/).findLast(Boolean) || 'Project',
@@ -99,7 +94,19 @@ export default function ProjectTeamDialog({
   }, [enabled, target.hostId])
 
   const canMix = target.hostId === 'local' && !isPairedWebClientWindow()
-  const candidates = catalog.filter(
+  const { members, available, origin } = teamProjectOptions(
+    catalog,
+    target.hostId,
+    getRepoIdFromWorktreeId(id)
+  )
+  const candidates = [
+    ...members,
+    ...available,
+    // Preserve an in-flight selection if another window creates its child. The host
+    // resolves the latest project member again when saving.
+    ...bots.filter((b) => !b.teamRepoId && !available.includes(b) && picked.includes(botRefKey(b))),
+    ...catalog.filter((b) => b.hostId !== target.hostId)
+  ].filter(
     (bot) =>
       roles.some((role) => role.agent === bot.agent) &&
       (bot.hostId === target.hostId
@@ -115,18 +122,22 @@ export default function ProjectTeamDialog({
   const included = [
     ...chosen
       .filter((b) => b.hostId === target.hostId)
-      .map((b) => ({
-        agent: b.agent,
-        name: b.name,
-        selected: derive.includes(b.id) && !b.teamRepoId && !b.projectId ? `derive:${b.id}` : b.id
-      })),
+      .map((b) => {
+        const parent = origin(b)
+        const selected =
+          parent && globalIds.includes(b.id) ? parent.id : parent === b ? `derive:${b.id}` : b.id
+        return { agent: b.agent, name: b.name, selected }
+      }),
     ...roles.filter((r) => fresh.includes(r.agent)).map((r) => ({ ...r, selected: 'new' }))
   ]
+  const choices = included.filter((s) => s.selected !== 'new').map((s) => s.selected)
+  const duplicate = new Set(choices).size !== choices.length
   const count = picked.length + fresh.length
   const ready =
     enabled &&
     loaded &&
     path &&
+    !duplicate &&
     chosen.length === picked.length &&
     included.length > 0 &&
     count >= 2 &&
@@ -154,9 +165,13 @@ export default function ProjectTeamDialog({
       const capabilities = await callBotRpc<{
         teamBotScopes?: boolean
         teamInheritance?: boolean
+        teamMemberReuse?: boolean
         teamRemoteDiscussion?: boolean
       }>(target, 'bots.groups.list', {})
-      if (included.some((s) => s.selected.startsWith('derive:')) && !capabilities.teamInheritance) {
+      if (
+        included.some((s) => s.selected.startsWith('derive:')) &&
+        (!capabilities.teamInheritance || !capabilities.teamMemberReuse)
+      ) {
         throw new Error(
           t(
             'projectTeam.inheritUpgrade',
@@ -191,14 +206,14 @@ export default function ProjectTeamDialog({
           agent: seat.agent,
           forGroup: true,
           teamWorkspaceId: id,
-          ...(parentId ? { teamParentId: parentId } : {}),
+          ...(parentId ? { teamParentId: parentId, reuseTeamMember: true as const } : {}),
           ...(!parentId && seat.agent === 'opencode' && model.trim()
             ? { launch: { model: model.trim() } }
             : {})
         })
         if (
           created.teamRepoId !== getRepoIdFromWorktreeId(id) ||
-          (parentId && created.teamParentId !== parentId)
+          (parentId && !created.teamParentId)
         ) {
           return reportUpgrade()
         }
@@ -259,7 +274,7 @@ export default function ProjectTeamDialog({
               onValueChange={(next) => {
                 setId(next)
                 setPicked([])
-                setDerive([])
+                setGlobalIds([])
                 setFresh([])
               }}
               disabled={saving}
@@ -320,53 +335,33 @@ export default function ProjectTeamDialog({
         )}
         {enabled && loaded && (
           <div className="space-y-3">
-            {!isPairedWebClientWindow() && (
-              <TeamProfiles hostId={target.hostId} busy={saving} setBusy={setSaving} />
-            )}
             <TeamRosterPicker
               bots={candidates}
               hostId={target.hostId}
               saving={saving}
               picked={picked}
               setPicked={setPicked}
-              derive={derive}
-              setDerive={setDerive}
+              origin={origin}
+              globalIds={globalIds}
+              setGlobalIds={setGlobalIds}
             />
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs text-muted-foreground">
-                {t('projectTeam.newMember', 'Create a project bot')}
-              </span>
-              {roles.map(({ agent, name: label }) => (
-                <Button
-                  key={agent}
-                  size="xs"
-                  disabled={saving}
-                  variant={fresh.includes(agent) ? 'secondary' : 'outline'}
-                  aria-pressed={fresh.includes(agent)}
-                  onClick={() =>
-                    setFresh((old) =>
-                      old.includes(agent) ? old.filter((a) => a !== agent) : [...old, agent]
-                    )
-                  }
-                >
-                  {label}
-                </Button>
-              ))}
-            </div>
-            {fresh.includes('opencode') && (
-              <Input
-                value={model}
-                disabled={saving}
-                maxLength={512}
-                aria-label={t('projectTeam.model', 'OpenCode model ID (optional)')}
-                onChange={(e) => setModel(e.target.value)}
-              />
+            <IndependentTeamMembers
+              saving={saving}
+              fresh={fresh}
+              setFresh={setFresh}
+              model={model}
+              setModel={setModel}
+            />
+            {duplicate && (
+              <p className="text-sm text-destructive" role="alert">
+                {t('projectTeam.noDuplicates', 'Choose each global bot only once.')}
+              </p>
             )}
             <p className="text-xs text-muted-foreground">
               {count}/32 ·{' '}
               {t(
                 'projectTeam.note',
-                'Choose at least two. Project bots work across this project’s workspaces. Reusing a global bot keeps its model, with separate skills and memory here.'
+                'Choose at least two. Existing project bots come first. Global bots on this host default to independent project copies.'
               )}
             </p>
           </div>
