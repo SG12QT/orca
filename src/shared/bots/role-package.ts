@@ -77,17 +77,19 @@ export function risks(item: PackageItem) {
   const body = [item.title, item.content, item.source].join('\n')
   return {
     secret:
-      /-----BEGIN [^-\n]*PRIVATE KEY-----|(?:password|secret|token|api[-_ ]?key|密钥|密码)\s*[:=：]\s*\S+|Bearer\s+\S{10,}/iu.test(
+      /-----BEGIN [^-\n]*PRIVATE KEY-----|(?:password|secret|token|api[-_ ]?key|\u5BC6\u94A5|\u5BC6\u7801)\s*[:=\uFF1A]\s*\S+|Bearer\s+\S{10,}/iu.test(
         body
       ),
     local: /(?:[a-z]:[\\/]|\/(?:home|root|workspace|Users)\/|(?:\d{1,3}\.){3}\d{1,3})/iu.test(body),
-    weak: /待验证|证据不足|未经验证|unverified/iu.test(body)
+    weak: /\u5F85\u9A8C\u8BC1|\u8BC1\u636E\u4E0D\u8DB3|\u672A\u7ECF\u9A8C\u8BC1|unverified/iu.test(
+      body
+    )
   }
 }
 export function workflowSteps(content: string) {
   const steps = content
     .split(/\n+/u)
-    .map((s) => s.replace(/^\s*(?:[-*]|\d+[.)、])\s*/u, '').trim())
+    .map((s) => s.replace(/^\s*(?:[-*]|\d+[.)\u3001])\s*/u, '').trim())
     .filter(Boolean)
   if (!steps.length || steps.length > 12 || steps.some((s) => s.length > 2500)) {
     throw new Error('工作流按行划分，限 1–12 步，每步最多 2500 字符')
