@@ -3,6 +3,8 @@ import {
   ResourceReference,
   type ProjectResources
 } from '../../shared/bots/project-resources'
+import { botsRootFolder } from './bot-home'
+import { capabilities, capabilityParent } from './project-capabilities'
 import { ensureDesktopHub } from './desktop-resource-hub'
 import { getRepoIdFromWorktreeId } from '../../shared/worktree/id'
 import { resolveBotWorkspace } from './bot-group-workspace'
@@ -31,6 +33,19 @@ export async function readLocalLibrary(
     throw new Error('Resource changed')
   }
   return reference
+}
+
+export async function projectCapabilities(
+  groups: BotGroupRuntime,
+  query: Extract<ProjectResources, { action: 'capabilities' }>
+) {
+  await resolveBotWorkspace(groups.runtime, query.workspaceId)
+  const repo = getRepoIdFromWorktreeId(query.workspaceId)
+  const parent = capabilityParent(groups.runtime.bots.list(), query.botId, repo)
+  const sharedMemory = groups.store.readTeamContext(repo, '').memory
+  const memberMemory = groups.store.readTeamContext(repo, query.botId).memory
+  const state = await capabilities(botsRootFolder(), query.botId, parent.id, query.command)
+  return { ...state, parentName: parent.name, sharedMemory, memberMemory }
 }
 
 export async function projectResources(

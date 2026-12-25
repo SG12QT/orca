@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { capabilityCommand } from './project-capabilities'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 
 const resourceId = z
@@ -40,6 +41,14 @@ export const LibraryCatalog = z.object({
 })
 export const ProjectResources = lazyZodSchema(() =>
   z.discriminatedUnion('action', [
+    z
+      .object({
+        action: z.literal('capabilities'),
+        workspaceId: z.string().min(1).max(32768),
+        botId: z.string().min(1).max(256),
+        command: capabilityCommand
+      })
+      .strict(),
     z.object({ action: z.literal('library') }).strict(),
     z
       .object({

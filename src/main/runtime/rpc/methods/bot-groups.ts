@@ -80,7 +80,12 @@ export const BOT_GROUP_METHODS = [
         return readLocalLibrary(params)
       }
       context.runtime.bots.assertEnabled()
-      return projectResources(await botGroups(context.runtime), params)
+      const groups = await botGroups(context.runtime)
+      if (params.action === 'capabilities') {
+        const { projectCapabilities } = await import('../../../bots/project-resources')
+        return projectCapabilities(groups, params)
+      }
+      return projectResources(groups, params)
     }
   }),
   defineMethod({
@@ -97,6 +102,7 @@ export const BOT_GROUP_METHODS = [
         teamBotScopes: true,
         teamInheritance: true,
         teamBotReuse: true,
+        teamCapabilities: true,
         teamParallel: true,
         teamRemoteDiscussion: true,
         teamContext: true

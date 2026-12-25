@@ -1,3 +1,4 @@
+import { inheritCapabilities } from './project-capabilities'
 import { inheritProjectProfile } from './project-inheritance'
 import type { Bot } from '../../shared/bot-types'
 import { proposalSoul } from '../../shared/bots/bot-proposal'
@@ -47,6 +48,9 @@ export async function allocateBotHome(
       )
     }
     await writeBotHome(deps.filesystem, path, { ...draft, folder, folderWorkspaceId: '' }, soul)
+    if (input.teamParentId) {
+      await inheritCapabilities(deps.botsRoot(), input.teamParentId, id)
+    }
   }
   return makeBotsHome(deps, store, folder, name, agent, fill, Boolean(checkpoint))
 }

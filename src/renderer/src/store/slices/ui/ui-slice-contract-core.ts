@@ -23,6 +23,7 @@ import type {
 } from './automations-page-location'
 
 export type ProjectResourceTarget = {
+  sourceBotId?: string
   id: string
   path: string
   hostId: ExecutionHostId

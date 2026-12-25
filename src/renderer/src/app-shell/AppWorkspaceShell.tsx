@@ -131,7 +131,7 @@ function ProjectResourcesRoute() {
   const target = useAppStoreKey('projectResourceTarget')
   return target ? (
     <ProjectResources
-      key={JSON.stringify([target.hostId, target.id])}
+      key={JSON.stringify([target.hostId, target.id, target.sourceBotId])}
       target={target}
       onClose={appStoreActions.closeProjectResources}
     />

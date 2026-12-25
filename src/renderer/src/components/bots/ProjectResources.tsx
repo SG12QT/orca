@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
-import { BookOpen, Files, Plus, RefreshCw } from 'lucide-react'
+import { BookOpen, Files, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ProjectResourceLayout } from './ProjectResourceLayout'
 import { Editor, useProjectResourceDraft, type Draft } from './ProjectResourceEditor'
+import CapabilityPage, { CapabilityActions } from './CapabilityPage'
 import { KnowledgeReview } from './KnowledgeReview'
 import { useTranslate } from '@/i18n/use-translate'
 import { readProjectBindings } from './read-project-bindings'
@@ -31,6 +32,7 @@ export default function ProjectResources({
   const [data, setData] = useState<ProjectBindings>()
   const [selected, select] = useState('')
   const { draft, edit, revision } = useProjectResourceDraft(target, data?.revision)
+  const [capabilities, showCapabilities] = useState(Boolean(target.sourceBotId))
   const [memory, showMemory] = useState(false)
   const room = useBotGroups(true).find(
     (g) =>
@@ -148,6 +150,11 @@ export default function ProjectResources({
     )
   }
   const title = t('projectTeam.resources', 'Project resources')
+  if (capabilities) {
+    return (
+      <CapabilityPage target={target} resources={items} onBack={() => showCapabilities(false)} />
+    )
+  }
   if (memory && room) {
     const bots = roster.filter(
       (bot) => bot.hostId === target.hostId && room.members.some((m) => m.botId === bot.id)
@@ -177,15 +184,7 @@ export default function ProjectResources({
       actions={
         (!draft || (!data && error)) && (
           <>
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              aria-label={t('projectTeam.reload', 'Refresh')}
-              disabled={busy}
-              onClick={retry}
-            >
-              <RefreshCw className="size-3.5" />
-            </Button>
+            <CapabilityActions busy={busy} retry={retry} open={() => showCapabilities(true)} />
             <Button
               variant="outline"
               size="sm"

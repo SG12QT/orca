@@ -10,6 +10,8 @@ import type { BotGroupRuntime } from './bot-group-runtime'
 import type { BotGroupStore } from './bot-group-store'
 import { resolveTeamWorkspace } from './bot-group-workspace'
 import type { Bot } from '../../shared/bot-types'
+import { activeCapabilities } from './project-capabilities'
+import { botsRootFolder } from './bot-home'
 import { projectMemberProfile } from './project-inheritance'
 import { workspaceSkills } from './project-team-skills'
 
@@ -94,6 +96,10 @@ export async function projectTurnContext(
   const data = JSON.stringify({
     memberProfile:
       bot?.id === botId && bot.teamRepoId === repo ? await projectMemberProfile(bot) : undefined,
+    reviewedCapabilities:
+      bot?.id === botId && (!bot.teamRepoId || bot.teamRepoId === repo)
+        ? await activeCapabilities(botsRootFolder(), botId)
+        : undefined,
     projectMemory: shared.memory,
     projectReferences: shared.resources,
     memberMemory: personal.memory,

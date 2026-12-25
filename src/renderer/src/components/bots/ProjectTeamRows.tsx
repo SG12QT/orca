@@ -4,6 +4,7 @@ import {
   ChevronRight,
   MessagesSquare,
   Plus,
+  History,
   CopyPlus,
   Users,
   Bot as BotIcon
@@ -155,6 +156,18 @@ export function ProjectTeamRows({ repo }: { repo: Repo }) {
                   <BotIcon className="size-3.5 shrink-0 text-muted-foreground" />
                   <span className="truncate">{bot.name}</span>
                 </Button>
+                {bot.teamParentId && (
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    className="size-6 shrink-0"
+                    title={t('projectTeam.capTitle', 'Knowledge and versions')}
+                    aria-label={t('projectTeam.capTitle', 'Knowledge and versions')}
+                    onClick={() => open({ ...target, view: 'resources', sourceBotId: bot.id })}
+                  >
+                    <History className="size-3.5" />
+                  </Button>
+                )}
                 <Button
                   size="xs"
                   variant="ghost"

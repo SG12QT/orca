@@ -8,7 +8,15 @@ import { callBotRpc } from '@/lib/bot-hosts'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import { botErrorText } from './bot-presentation'
 
-export function KnowledgeReview({ text, name = '' }: { text: string; name?: string }) {
+export function KnowledgeReview({
+  text,
+  name = '',
+  evidence = ''
+}: {
+  text: string
+  name?: string
+  evidence?: string
+}) {
   const t = useTranslate()
   const [opened, open] = useState(false)
   const [title, rename] = useState('')
@@ -36,7 +44,7 @@ export function KnowledgeReview({ text, name = '' }: { text: string; name?: stri
         onClick={() => {
           rename(name.slice(0, 200))
           edit(text.replace(/\n?TEAM_DONE\s*$/u, '').trim())
-          cite('')
+          cite(evidence)
           approve(false)
           fail('')
           open(true)
