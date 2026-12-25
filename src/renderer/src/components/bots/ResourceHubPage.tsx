@@ -7,6 +7,7 @@ import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useTranslate } from '@/i18n/use-translate'
 import { callBotRpc } from '@/lib/bot-hosts'
 
+const TeamMonitor = lazy(() => import('./TeamMonitor'))
 const TeamProfiles = lazy(() => import('./TeamProfiles'))
 const RoleDesk = lazy(() => import('./RoleDesk'))
 const tabs = {
@@ -17,7 +18,19 @@ const tabs = {
   kit: '配置研发 Bot'
 }
 export default function ResourceHubPage() {
+  const monitor = useAppStoreKey('resourceCenterRequest', (r) => r?.monitor)
   const audit = useAppStoreKey('resourceCenterRequest', (r) => r?.audit)
+  if (monitor) {
+    return (
+      <RailPage as="main" data-rail-page-focus-target="" aria-label="团队监控" tabIndex={-1}>
+        <div className="@container min-h-0 flex-1 overflow-auto">
+          <Suspense fallback={<div className="p-4">正在加载团队…</div>}>
+            <TeamMonitor />
+          </Suspense>
+        </div>
+      </RailPage>
+    )
+  }
   return audit ? (
     <RailPage as="main" data-rail-page-focus-target="" aria-label="用量中心" tabIndex={-1}>
       <div className="min-h-0 flex-1 overflow-auto">

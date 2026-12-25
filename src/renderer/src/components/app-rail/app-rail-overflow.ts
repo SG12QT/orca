@@ -10,7 +10,7 @@ export function fixedRailItems(
   const leading: AppRailItemId[] = []
   const trailing: AppRailItemId[] = []
   if (resources) {
-    leading.push('resourceCenter', 'usageCenter')
+    leading.push('resourceCenter', 'usageCenter', 'teamMonitor')
   }
   if (activity) {
     leading.push('activity')

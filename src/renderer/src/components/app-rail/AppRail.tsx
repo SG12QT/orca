@@ -376,6 +376,7 @@ export function AppRail({
           </RailItem>
           {resources && <ResourceLauncher tabStop={tabStopItem === 'resourceCenter'} />}
           {resources && <ResourceLauncher usage tabStop={tabStopItem === 'usageCenter'} />}
+          {resources && <ResourceLauncher monitor tabStop={tabStopItem === 'teamMonitor'} />}
           {activityInbox ? (
             <ActivityRailButton
               active={activityActive}

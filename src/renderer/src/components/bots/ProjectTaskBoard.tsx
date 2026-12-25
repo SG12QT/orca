@@ -50,7 +50,7 @@ export function ProjectTaskBoard({ group, bots, threadId, save, saving, error, c
   const [stopping, setStopping] = useState(false)
   const [stopError, setStopError] = useState('')
   const team = group.team
-  const tasks = team?.tasks ?? []
+  const tasks = team?.tasks?.filter((t) => !t.superseded) ?? []
   const choices = bots.filter((b) => seatFor(team, b.id).access !== 'discussion' && !b.paused)
   const execution = team?.mode === 'execution'
   const done = tasks.filter((t) => t.status === 'done').length
@@ -106,9 +106,11 @@ export function ProjectTaskBoard({ group, bots, threadId, save, saving, error, c
                 : 'shrink-0 rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground'
             }
           >
-            {status === 'waiting' && blocked
-              ? t('projectTeam.blocked', 'Waiting for prerequisites')
-              : labels[status]}
+            {task.paused
+              ? '已暂停'
+              : status === 'waiting' && blocked
+                ? t('projectTeam.blocked', 'Waiting for prerequisites')
+                : labels[status]}
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -124,6 +126,12 @@ export function ProjectTaskBoard({ group, bots, threadId, save, saving, error, c
             <span>{t('projectTeam.otherThread', 'Another thread')}</span>
           )}
         </div>
+        {task.workflowName && (
+          <p className="text-xs text-muted-foreground">
+            {task.workflowName} · 第 {task.round ?? 1} 版 {task.checkpoint ? ' · 人工验收' : ''}
+          </p>
+        )}
+        {task.feedback && <p>返工要求 · {task.feedback}</p>}
         {task.detail && <p className="whitespace-pre-wrap break-words text-sm">{task.detail}</p>}
         {task.result && (
           <details className="text-xs text-muted-foreground">

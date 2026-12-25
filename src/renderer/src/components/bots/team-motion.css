@@ -1,0 +1,21 @@
+@keyframes orca-team-flow {
+  to {
+    stroke-dashoffset: -20;
+  }
+}
+@keyframes orca-team-activity {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(400%);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .orca-flow-line {
+    animation: orca-team-flow 1s linear infinite;
+  }
+  .orca-team-activity {
+    animation: orca-team-activity 2.4s ease-in-out infinite;
+  }
+}

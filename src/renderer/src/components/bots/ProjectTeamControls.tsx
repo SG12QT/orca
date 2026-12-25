@@ -1,3 +1,5 @@
+import TeamMap from './TeamMap'
+import WorkflowStudio from './WorkflowStudio'
 import UsageAudit from './UsageAudit'
 import { useTranslate } from '@/i18n/use-translate'
 import { useState } from 'react'
@@ -114,7 +116,13 @@ export function ProjectTeamControls({ group, onChange, threadId, page, navigate 
       seats: group.members.map((m) => seatFor(group.team, m.botId))
     })
   }
+  const [selectedRun, chooseRun] = useState<string>()
+  const shared = { group, bots, save, saving, error, threadId, configure }
   const [visited, visit] = useState(false)
+  function closeContext() {
+    visit(false)
+    navigate('chat')
+  }
   return (
     <>
       <TeamPageNav
@@ -131,6 +139,20 @@ export function ProjectTeamControls({ group, onChange, threadId, page, navigate 
           navigate(next)
         }}
       />
+      <section hidden={page !== 'flow'} className="min-h-0 flex-1 overflow-auto p-5">
+        <WorkflowStudio
+          {...shared}
+          graph={(run) => {
+            chooseRun(run)
+            navigate('graph')
+          }}
+        />
+      </section>
+      {page === 'graph' && (
+        <div className="min-h-0 flex-1 overflow-auto p-5">
+          <TeamMap group={group} members={bots} initialRun={selectedRun} />
+        </div>
+      )}
       {(page === 'usage' || page === 'history') && (
         <div className="min-h-0 flex-1 overflow-auto">
           <UsageAudit key={page} group={group} history={page === 'history'} />
@@ -141,27 +163,13 @@ export function ProjectTeamControls({ group, onChange, threadId, page, navigate 
           <ProjectContextDialog
             group={group}
             bots={bots}
-            onBack={() => {
-              visit(false)
-              navigate('chat')
-            }}
-            onSaved={() => {
-              visit(false)
-              navigate('chat')
-            }}
+            onBack={closeContext}
+            onSaved={closeContext}
           />
         )}
       </section>
       <section hidden={page !== 'board'} className="min-h-0 flex-1 overflow-auto p-5">
-        <ProjectTaskBoard
-          group={group}
-          bots={bots}
-          threadId={threadId}
-          save={save}
-          saving={saving}
-          error={error}
-          configure={configure}
-        />
+        <ProjectTaskBoard {...shared} />
       </section>
       <section hidden={page !== 'roles'} className="min-h-0 flex-1 overflow-auto p-5">
         {draft && (
