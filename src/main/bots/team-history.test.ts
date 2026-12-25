@@ -63,3 +63,53 @@ it('commits attempts with the board, isolates rooms and retains old outcomes aft
     db.close()
   }
 })
+it('recovers a directed request on reopen and removes it from live activity exactly once on reply', () => {
+  const db = new SyncDatabase(':memory:')
+  try {
+    const store = new BotGroupStore(db)
+    const sessionId = 'bot-group-member-scout'
+    store.put({
+      id: 'room',
+      name: 'Team',
+      hostId: 'local',
+      revision: 1,
+      folder: '/tmp/test',
+      folderWorkspaceId: 'test',
+      createdAt: 1,
+      members: [{ botId: 'to', sessionId }],
+      replyMode: { kind: 'all' },
+      teamWorkspace: { id: 'repo::/work', path: '/work' }
+    })
+    const msg = store.append({
+      id: 'msg',
+      groupId: 'room',
+      author: { kind: 'bot', id: 'from', name: 'Owner' },
+      requester: { id: 'from', name: 'Owner' },
+      text: 'private content',
+      createdAt: 12,
+      turns: [
+        {
+          operationId: 'op',
+          botId: 'to',
+          botName: 'Scout',
+          avatar: null,
+          agent: 'codex',
+          sessionId
+        }
+      ]
+    })
+    const next = new BotGroupStore(db)
+    expect(next.readTeamOpen()).toMatchObject([
+      { operation: 'op', senderId: 'from', botId: 'to', link: 'ask' }
+    ])
+    const finished = { ...msg, turns: msg.turns.map((t) => ({ ...t, reply: 'done' })) }
+    next.update(finished)
+    next.update(finished)
+    expect(next.readTeamOpen()).toEqual([])
+    const events = next.readTeamHistory('room').events
+    expect(events.map((e) => e.kind)).toEqual(['reply', 'dispatch'])
+    expect(JSON.stringify(events)).not.toContain('private content')
+  } finally {
+    db.close()
+  }
+})
