@@ -34,9 +34,17 @@ export async function allocateBotHome(
         parent.id !== input.teamParentId ||
         parent.agent !== agent
       ) {
-        throw new Error('全局 Bot 已变化，请重新选择')
+        throw new Error('来源 Bot 已变化，请重新选择')
       }
-      soul = await inheritProjectProfile(parent, deps.botsRoot(), path, name)
+      soul = await inheritProjectProfile(
+        parent,
+        deps.botsRoot(),
+        path,
+        name,
+        input.reuseFromRepoId
+          ? { source: input.reuseFromRepoId, destination: draft.teamRepoId }
+          : undefined
+      )
     }
     await writeBotHome(deps.filesystem, path, { ...draft, folder, folderWorkspaceId: '' }, soul)
   }

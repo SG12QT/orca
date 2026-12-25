@@ -96,6 +96,7 @@ export const BOT_GROUP_METHODS = [
         teamTasks: true,
         teamBotScopes: true,
         teamInheritance: true,
+        teamBotReuse: true,
         teamParallel: true,
         teamRemoteDiscussion: true,
         teamContext: true

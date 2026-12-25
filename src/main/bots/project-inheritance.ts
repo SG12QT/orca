@@ -62,10 +62,18 @@ export async function inheritProjectProfile(
   parent: Bot,
   root: string,
   destination: string,
-  name: string
+  name: string,
+  reuse?: { source: string; destination: string }
 ) {
-  if (parent.projectId || parent.teamRepoId || parent.teamParentId || parent.hostId !== 'local') {
-    throw new Error('请选择同主机的全局 Bot')
+  if (
+    parent.projectId ||
+    parent.shareViewer ||
+    parent.hostId !== 'local' ||
+    parent.teamRepoId !== reuse?.source ||
+    (!reuse && parent.teamParentId) ||
+    (reuse && (!reuse.destination || reuse.source === reuse.destination))
+  ) {
+    throw new Error('来源 Bot 或目标项目无效')
   }
   const { home, soul, skills } = await profile(parent, root)
   let total = 0

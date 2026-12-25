@@ -3,6 +3,8 @@
 import { BotCreate } from '../../../../shared/rpc-contract/bots-params'
 import { botFirstKickoff } from '../../../../shared/bots/bot-import'
 import { botMadeForWorkspacesKickoff } from '../../../../shared/bots/bot-made-for-workspaces'
+import { getRepoIdFromWorktreeId } from '../../../../shared/worktree/id'
+import { projectBotLaunch } from '../../../bots/project-bot-parent'
 import { runtimeBotChats } from '../../../bots/bot-chat-session'
 import { ownerOnly } from './bots-caller-gates'
 import { createBotFromShare } from '../../../bots/sharing/bot-share-create'
@@ -26,19 +28,31 @@ export const BOT_CREATE_METHOD = defineMethod({
       context,
       'A bot can’t create a bot. Propose one with `orca bot create --offer`; your owner creates it from the card.'
     )
+    if (params.reuseFromRepoId && !params.teamParentId) {
+      throw new InvalidArgumentError('请选择要复用的项目 Bot')
+    }
     if (params.teamParentId) {
       const parent = runtime.bots.list().find((bot) => bot.id === params.teamParentId)
       if (
         !params.teamWorkspaceId ||
         !parent ||
-        parent.teamRepoId ||
+        parent.teamRepoId !== params.reuseFromRepoId ||
+        parent.teamRepoId === getRepoIdFromWorktreeId(params.teamWorkspaceId) ||
         parent.projectId ||
+        parent.shareViewer ||
         parent.hostId !== 'local' ||
         parent.agent !== params.agent ||
         params.permissionMode ||
         !['codex', 'antigravity', 'opencode'].includes(parent.agent)
       ) {
-        throw new InvalidArgumentError('请选择本机相同类型的全局 Bot')
+        throw new InvalidArgumentError('请核对来源项目、主机和 Bot 类型')
+      }
+      if (parent.teamRepoId && !params.launch) {
+        // Freeze only the effective model. A copy never follows another project's settings.
+        const model = projectBotLaunch(parent, () => runtime.bots.list()).launch?.model
+        if (model) {
+          params.launch = { model }
+        }
       }
       params.avatar = parent.avatar
       params.avatarColor = parent.avatarColor ?? undefined

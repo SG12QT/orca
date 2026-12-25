@@ -25,6 +25,27 @@ it('copies independent duties and skill files without inheriting private memory,
     expect(await readFile(join(child, skill, 'references', 'example.md'), 'utf8')).toBe('Example')
     await writeFile(join(child, skill, 'SKILL.md'), 'local edits')
     expect(await readFile(join(home, skill, 'SKILL.md'), 'utf8')).toBe('Review steps')
+    const specialist = {
+      ...parent,
+      id: 'two',
+      folder: 'copy',
+      teamRepoId: 'project-a',
+      teamParentId: parent.id
+    }
+    await writeFile(join(child, 'bot.json'), JSON.stringify({ id: specialist.id }))
+    await writeFile(join(child, 'SOUL.md'), '# Child\n\nReview PyPTO')
+    await writeFile(join(child, 'MEMORY.md'), 'private project decisions')
+    const target = join(root, 'reused')
+    const copy = (source: string, destination: string) =>
+      inheritProjectProfile(specialist, root, target, 'Reviewer', { source, destination })
+    await expect(inheritProjectProfile(specialist, root, target, 'Reviewer')).rejects.toThrow()
+    await expect(copy('unrelated', 'project-b')).rejects.toThrow()
+    await expect(copy('project-a', 'project-a')).rejects.toThrow()
+    expect(await copy('project-a', 'project-b')).toBe('# Reviewer\n\nReview PyPTO')
+    expect(await readdir(target)).toEqual(['skills'])
+    expect(await readFile(join(target, skill, 'SKILL.md'), 'utf8')).toBe('local edits')
+    await writeFile(join(target, skill, 'SKILL.md'), 'second project')
+    expect(await readFile(join(child, skill, 'SKILL.md'), 'utf8')).toBe('local edits')
     await link(join(home, 'MEMORY.md'), join(home, skill, 'leak.md'))
     await expect(
       inheritProjectProfile(parent, root, join(root, 'other'), 'Another')

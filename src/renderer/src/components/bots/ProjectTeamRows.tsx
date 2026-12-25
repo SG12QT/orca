@@ -1,5 +1,13 @@
 import { useContext, useState } from 'react'
-import { BookOpen, ChevronRight, MessagesSquare, Plus, Users, Bot as BotIcon } from 'lucide-react'
+import {
+  BookOpen,
+  ChevronRight,
+  MessagesSquare,
+  Plus,
+  CopyPlus,
+  Users,
+  Bot as BotIcon
+} from 'lucide-react'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { Button } from '@/components/ui/button'
 import { useBots, useBotsEnabled, openBotHomeTab } from '@/lib/bot-catalog'
@@ -135,18 +143,31 @@ export function ProjectTeamRows({ repo }: { repo: Repo }) {
           </div>
           {members &&
             bots.map((bot) => (
-              <Button
-                key={bot.id}
-                size="xs"
-                variant="ghost"
-                className="flex h-7 w-full justify-start"
-                onClick={() =>
-                  void openBotHomeTab(bot).catch((e: unknown) => toast.error(botErrorText(e)))
-                }
-              >
-                <BotIcon className="size-3.5 shrink-0 text-muted-foreground" />
-                <span className="truncate">{bot.name}</span>
-              </Button>
+              <div key={bot.id} className="flex items-center">
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  className="flex h-7 min-w-0 flex-1 justify-start"
+                  onClick={() =>
+                    void openBotHomeTab(bot).catch((e: unknown) => toast.error(botErrorText(e)))
+                  }
+                >
+                  <BotIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                  <span className="truncate">{bot.name}</span>
+                </Button>
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  className="size-6 shrink-0"
+                  aria-label={t('projectTeam.reuseNamed', 'Reuse {{name}} in another project', {
+                    name: bot.name
+                  })}
+                  title={t('projectTeam.reuseTo', 'Reuse in another project')}
+                  onClick={() => open({ ...target, view: 'reuse', sourceBotId: bot.id })}
+                >
+                  <CopyPlus className="size-3.5" />
+                </Button>
+              </div>
             ))}
           <Button
             size="xs"

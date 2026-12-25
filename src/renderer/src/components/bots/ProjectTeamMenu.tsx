@@ -10,7 +10,7 @@ import {
 import { useAppStore } from '@/store/index'
 import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
 import { CLOSE_WORKSPACE_BOARD_EVENT } from '@/components/sidebar/workspace-board/surface/useWorkspaceBoardPanel'
-import { Users } from 'lucide-react'
+import { CopyPlus, Users } from 'lucide-react'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
 import {
@@ -26,10 +26,12 @@ export type TeamTarget = {
   path: string
   hostId: ExecutionHostId
   repoId?: string
-  view?: 'resources' | 'derive'
+  sourceBotId?: string
+  view?: 'resources' | 'derive' | 'reuse'
 }
 
 const TeamDialog = lazy(() => import('./ProjectTeamDialog'))
+const Reuse = lazy(() => import('./ReuseProjectBot'))
 const Derive = lazy(() => import('./DeriveProjectBot'))
 export const TeamMenu = createContext<((target: TeamTarget) => void) | null>(null)
 
@@ -50,13 +52,17 @@ export function ProjectTeamProvider({ children }: { children: ReactNode }) {
       state.openProjectResources(next)
     })
   }, [])
-  const Panel = target?.view === 'derive' ? Derive : TeamDialog
+  const Panel = target?.view === 'reuse' ? Reuse : target?.view === 'derive' ? Derive : TeamDialog
   return (
     <TeamMenu.Provider value={open}>
       {children}
       {target && (
         <Suspense fallback={null}>
-          <Panel key={target.id} target={target} onClose={() => setTarget(null)} />
+          <Panel
+            key={`${target.id}:${target.sourceBotId ?? ''}`}
+            target={target}
+            onClose={() => setTarget(null)}
+          />
         </Suspense>
       )}
     </TeamMenu.Provider>
@@ -92,11 +98,19 @@ export function ProjectTeamMenuItem({
         {t('projectTeam.resources', 'Project resources')}
       </DropdownMenuItem>
       {repo && !worktree && (
-        <DropdownMenuItem
-          onSelect={() => open({ id, path, hostId, repoId: repo.id, view: 'derive' })}
-        >
-          {t('projectTeam.derive', 'Derive project bot')}
-        </DropdownMenuItem>
+        <>
+          <DropdownMenuItem
+            onSelect={() => open({ id, path, hostId, repoId: repo.id, view: 'derive' })}
+          >
+            {t('projectTeam.derive', 'Derive project bot')}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onSelect={() => open({ id, path, hostId, repoId: repo.id, view: 'reuse' })}
+          >
+            <CopyPlus className="size-3.5" />
+            {t('projectTeam.reuseFrom', 'Reuse a bot from another project')}
+          </DropdownMenuItem>
+        </>
       )}
     </>
   )

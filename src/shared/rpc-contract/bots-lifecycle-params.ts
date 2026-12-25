@@ -71,6 +71,8 @@ export const BotCreate = lazyZodSchema(() =>
     /** Start with the team's first post, without an unsolicited Home greeting. */
     forGroup: z.literal(true).optional(),
     teamParentId: z.string().min(1).max(256).optional(),
+    /** Explicit source scope for copying a project specialist. Never grants access to its workspace. */
+    reuseFromRepoId: z.string().min(1).max(256).optional(),
     teamWorkspaceId: z.string().min(1).max(32768).optional(),
     /** What the new bot is for, from a template or a proposal: seeded into its SOUL.md before its first turn. */
     seed: BotProposalSeedSchema.optional(),
