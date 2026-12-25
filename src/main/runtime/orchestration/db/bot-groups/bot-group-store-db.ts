@@ -1,4 +1,4 @@
-import { ensureTeamHistory, recordTeamChange, readTeamHistory } from './team-history'
+import { ensureTeamHistory, recordTeamChange, readTeamOpen, readTeamHistory } from './team-history'
 import {
   BotGroupLatestSchema,
   BotGroupSchema,
@@ -246,6 +246,7 @@ export function deleteBotGroup(this: OrchestrationDbConnection, groupId: string)
 
 const botGroupStoreDbMethods = {
   readTeamHistory,
+  readTeamOpen,
   readTeamContext,
   saveTeamContext,
   ensureBotGroupTables,

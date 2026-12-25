@@ -38,12 +38,24 @@ export function recordTeamChange(conn: Conn, next: BotGroup, prev?: BotGroup) {
   for (const t of after?.tasks ?? []) {
     const old = previous.get(t.id)
     previous.delete(t.id)
-    if (old?.status === t.status) {
+    if (
+      old?.status === t.status &&
+      !!old.paused === !!t.paused &&
+      !!old.superseded === !!t.superseded
+    ) {
       continue
     }
     const member = next.members.find((m) => m.botId === t.botId)
     append(conn, `task:${next.revision}:${t.id}`, {
       ...base,
+      round: t.round,
+      replaces: t.replaces,
+      workflowVersion: t.workflowVersion,
+      workflowName: t.workflowName,
+      superseded: t.superseded,
+      paused: t.paused,
+      checkpoint: t.checkpoint,
+      feedback: t.feedback,
       kind: old?.status === 'verify' && t.status === 'done' ? 'accepted' : t.status,
       run: t.workflowRunId,
       threadId: t.threadId,
@@ -72,6 +84,34 @@ export function recordPosts(conn: Conn, msg: Omit<BotGroupMessage, 'sequence'>, 
     return
   }
   const task = g.team?.tasks?.find((t) => t.id === msg.teamTaskId)
+  const from =
+    msg.answeredBy ?? msg.requester ?? (msg.author.kind === 'bot' ? msg.author : undefined)
+  const sender = { senderId: from?.id, senderName: from?.name }
+  for (const ask of msg.remoteAsks ?? []) {
+    const operation = `remote:${ask.requestId}`
+    const base = {
+      ...sender,
+      link: 'remote' as const,
+      groupId: g.id,
+      room: g.name,
+      workspace: g.teamWorkspace.id,
+      message: msg.id,
+      threadId: msg.threadId,
+      operation,
+      agent: ask.agent,
+      bot: `${ask.name} · ${ask.computer}`,
+      botId: `remote:${ask.environmentId}:${ask.botId}`
+    }
+    append(conn, `dispatch:${operation}`, { ...base, at: msg.createdAt, kind: 'dispatch' })
+    if (ask.reply || ask.stopped || ask.state === 'failed') {
+      append(conn, `reply:${operation}`, {
+        ...base,
+        at: Date.now(),
+        kind: 'reply',
+        result: ask.reply?.kind ?? (ask.stopped ? 'cancelled' : 'failed')
+      })
+    }
+  }
   for (const turn of msg.turns) {
     if (end && turn.reply === undefined && !turn.error && !turn.outcome && !turn.revoked) {
       continue
@@ -79,6 +119,19 @@ export function recordPosts(conn: Conn, msg: Omit<BotGroupMessage, 'sequence'>, 
     const kind = end ? 'reply' : 'dispatch'
     append(conn, `${kind}:${turn.operationId}`, {
       kind,
+      ...sender,
+      link: msg.answeredBy
+        ? 'answer'
+        : msg.requester
+          ? msg.requester.told
+            ? 'tell'
+            : 'ask'
+          : msg.mentioned
+            ? 'mention'
+            : 'post',
+      round: task?.round,
+      workflowName: task?.workflowName,
+      workflowVersion: task?.workflowVersion,
       at: end ? Date.now() : msg.createdAt,
       workspace: g.teamWorkspace.id,
       groupId: g.id,
@@ -118,4 +171,13 @@ export function readTeamHistory(
     .all(before, ...(room ? [room] : []))
   const events = rows.slice(0, 200).map((row) => JSON.parse(String(row.payload)) as TeamEvent)
   return { events, before: rows.length > 200 ? Number(rows[199].seq) : undefined }
+}
+
+export function readTeamOpen(this: Conn): TeamEvent[] {
+  const rows = this.db
+    .prepare(
+      "SELECT d.payload FROM project_team_events d WHERE d.fact GLOB 'dispatch:*' AND NOT EXISTS (SELECT 1 FROM project_team_events r WHERE r.room=d.room AND r.fact='reply:'||substr(d.fact,10)) ORDER BY d.seq DESC"
+    )
+    .all()
+  return rows.map((row) => JSON.parse(String(row.payload)) as TeamEvent)
 }

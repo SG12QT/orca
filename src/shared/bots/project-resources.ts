@@ -42,6 +42,7 @@ export const LibraryCatalog = z.object({
 })
 export const ProjectResources = lazyZodSchema(() =>
   z.discriminatedUnion('action', [
+    z.object({ action: z.literal('pulse') }).strict(),
     z
       .object({ action: z.literal('usage'), before: z.number().int().positive().optional() })
       .strict(),

@@ -58,6 +58,13 @@ export const BOT_GROUP_METHODS = [
     params: ProjectResources,
     handler: async (params, context) => {
       assertBotGroupOwner(context)
+      if (params.action === 'pulse') {
+        const { teamPulse } = await import('../../../bots/team-pulse')
+        const groups = context.runtime.bots.enabled()
+          ? await discoverStoredBotGroups(context.runtime)
+          : null
+        return { teams: groups ? teamPulse(groups) : [] }
+      }
       if (params.action === 'usage') {
         const { usagePage } = await import('../../../usage/model-usage-ledger')
         return usagePage(params.before)
@@ -126,6 +133,7 @@ export const BOT_GROUP_METHODS = [
         teamRoleHub: true,
         teamMemberReuse: true,
         teamHistory: true,
+        teamWorkflows: true,
         teamParallel: true,
         teamRemoteDiscussion: true,
         teamContext: true

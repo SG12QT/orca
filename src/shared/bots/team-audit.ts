@@ -15,6 +15,17 @@ export type TeamEvent = {
   bot?: string
   agent?: string
   session?: string
+  senderId?: string
+  senderName?: string
+  link?: 'ask' | 'tell' | 'answer' | 'mention' | 'post' | 'remote'
+  round?: number
+  replaces?: number
+  workflowName?: string
+  superseded?: boolean
+  paused?: boolean
+  checkpoint?: boolean
+  feedback?: string
+  workflowVersion?: number
   operation?: string
   message?: string
   result?: string
