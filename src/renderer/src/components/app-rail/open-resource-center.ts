@@ -3,7 +3,12 @@ import { useAppStore } from '@/store/index'
 import { CLOSE_WORKSPACE_BOARD_EVENT } from '@/components/sidebar/workspace-board/surface/useWorkspaceBoardPanel'
 import { navigateFromRail } from './app-rail-navigation'
 
-export function openResourceCenter(graph?: boolean, audit = false, monitor = false): void {
+export function openResourceCenter(
+  graph?: boolean,
+  audit = false,
+  monitor = false,
+  organization?: readonly [string, string]
+): void {
   if (isPairedWebClientWindow()) {
     return
   }
@@ -12,6 +17,6 @@ export function openResourceCenter(graph?: boolean, audit = false, monitor = fal
       useAppStore.getState().closeSettingsPage()
     }
     window.dispatchEvent(new Event(CLOSE_WORKSPACE_BOARD_EVENT))
-    useAppStore.getState().openResourceCenterPage(graph, audit, monitor)
+    useAppStore.getState().openResourceCenterPage(graph, audit, monitor, organization)
   })
 }

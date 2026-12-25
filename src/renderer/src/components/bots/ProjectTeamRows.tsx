@@ -6,6 +6,7 @@ import {
   Plus,
   History,
   CopyPlus,
+  UsersRound,
   Users,
   Bot as BotIcon
 } from 'lucide-react'
@@ -90,6 +91,19 @@ export function ProjectTeamRows({ repo }: { repo: Repo }) {
         >
           <Plus className="size-3.5" />
         </Button>
+        <Button
+          size="icon-xs"
+          variant={members ? 'secondary' : 'ghost'}
+          aria-expanded={members && !isFolded}
+          aria-label="管理项目成员"
+          title="管理项目成员"
+          onClick={() => {
+            setMembers(isFolded || !members)
+            setFolded(false)
+          }}
+        >
+          <UsersRound className="size-3.5" />
+        </Button>
       </div>
       {!isFolded && (
         <div className="pl-2">
@@ -120,28 +134,23 @@ export function ProjectTeamRows({ repo }: { repo: Repo }) {
               </Button>
             )
           })}
-          <div className="flex items-center">
-            <Button
-              size="xs"
-              variant="ghost"
-              className="h-7 min-w-0 flex-1 justify-start"
-              aria-expanded={members}
-              onClick={() => setMembers(!members)}
-            >
-              <ChevronRight className={members ? 'size-3 rotate-90' : 'size-3'} />
-              {t('projectTeam.projectBots', 'Project bots')} {bots.length}
-            </Button>
-            <Button
-              size="xs"
-              variant="ghost"
-              className="size-6"
-              title={newBot}
-              aria-label={newBot}
-              onClick={() => open({ ...target, view: 'derive' })}
-            >
-              <Plus className="size-3.5" />
-            </Button>
-          </div>
+          {members && (
+            <div className="flex items-center">
+              <span className="ml-2 flex-1 text-xs text-muted-foreground">
+                项目成员 · {bots.length}
+              </span>{' '}
+              <Button
+                size="xs"
+                variant="ghost"
+                className="size-6"
+                title={newBot}
+                aria-label={newBot}
+                onClick={() => open({ ...target, view: 'derive' })}
+              >
+                <Plus className="size-3.5" />
+              </Button>
+            </div>
+          )}
           {members &&
             bots.map((bot) => (
               <div key={bot.id} className="flex items-center">

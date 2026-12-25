@@ -53,7 +53,13 @@ export function ResourceLauncher({
 
 export function useResourceItem() {
   const resourceItem = useAppStoreKey('resourceCenterRequest', (r) =>
-    r?.monitor ? 'teamMonitor' : r?.audit ? 'usageCenter' : 'resourceCenter'
+    r?.organization
+      ? null
+      : r?.monitor
+        ? 'teamMonitor'
+        : r?.audit
+          ? 'usageCenter'
+          : 'resourceCenter'
   )
   return { resourceItem, resources: !isPairedWebClientWindow() } as const
 }

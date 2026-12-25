@@ -1,3 +1,4 @@
+import { notifyDirectory } from './organization-data'
 import { useState, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -93,6 +94,7 @@ export function TeamUnitEditor({
           change: { version: lib.version, operation: op }
         })
       )
+      notifyDirectory()
       tell('已更新本机或项目主机上的团队名录，现有项目分工保持不变。')
     } catch (e) {
       tell(botErrorText(e))
@@ -203,7 +205,7 @@ export function TeamUnitEditor({
           保存项目分工
         </Button>
         <Button
-          disabled={!valid || !lib || writing}
+          disabled={!valid || !lib || writing || lib.units.some((u) => u.name === unit.name)}
           variant="outline"
           onClick={() =>
             void save({
@@ -213,7 +215,7 @@ export function TeamUnitEditor({
             })
           }
         >
-          {lib?.units.some((u) => u.name === unit.name) ? '更新同名团队' : '另存到团队名录'}
+          {lib?.units.some((u) => u.name === unit.name) ? '请到组织管理编辑团队' : '另存到团队名录'}
         </Button>
       </div>
       <p role="status" className="text-xs text-muted-foreground">

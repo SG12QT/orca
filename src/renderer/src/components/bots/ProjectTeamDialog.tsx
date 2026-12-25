@@ -1,5 +1,4 @@
 import { TeamUnitList } from './TeamUnitList'
-import type { Unit } from '../../../../shared/bots/leader-schema'
 import { useEffect, useRef, useState } from 'react'
 import { botRefKey } from '@/lib/bot-hosts'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
@@ -119,20 +118,6 @@ export default function ProjectTeamDialog({
           mixable(bot.hostId) &&
           !isRelayedWslBotHost(bot.hostId))
   )
-  function selectUnit(u: Unit) {
-    const items = u.positions.map((p) =>
-      candidates.find((b) => b.hostId === target.hostId && (b.teamParentId ?? b.id) === p.botId)
-    )
-    if (items.some((b) => !b)) {
-      setError('该组部分成员不可用，请检查主机和全局 Bot。')
-      return
-    }
-    setError(null)
-    setGlobalIds([])
-    setFresh([])
-    setPicked(items.map((b) => botRefKey(b!)))
-    setName(u.name.slice(0, 64))
-  }
   const chosen = candidates.filter((b) => picked.includes(botRefKey(b)))
   const remote = chosen.filter((b) => b.hostId !== target.hostId)
   const included = [
@@ -335,7 +320,12 @@ export default function ProjectTeamDialog({
             unitHost={target.hostId}
             enabled={enabled}
             saving={saving}
-            selectUnit={selectUnit}
+            key={target.hostId + id}
+            workspaceId={id}
+            path={path ?? ''}
+            onClose={onClose}
+            setSaving={setSaving}
+            setError={setError}
           />
           <Label htmlFor="team-room-name">{t('projectTeam.name', 'New discussion name')}</Label>
           <Input

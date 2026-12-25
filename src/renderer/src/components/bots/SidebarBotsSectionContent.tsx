@@ -1,4 +1,4 @@
-import { FolderMinus } from 'lucide-react'
+import { OrganizationSidebar, NoFolderTarget } from './OrganizationSidebar'
 import { BotSidebarFilterHint } from './BotSidebarFilterHint'
 import { useBotSidebarRename } from './use-bot-sidebar-rename'
 import { BotFolderRow } from './BotFolderRow'
@@ -8,7 +8,6 @@ import { useReviewFolder } from './use-review-folder'
 import React, { useRef, useState } from 'react'
 import { WorktreeSidebarDropIndicator } from '@/components/sidebar/worktree-list/drag/WorktreeSidebarDropIndicator'
 import { selectActiveBotGroupRoomId } from '@/lib/bot-group-catalog'
-import { useTranslate } from '@/i18n/use-translate'
 import { useKnownNoBot } from '@/lib/bot-known-no-bot'
 import { useAppStore } from '@/store'
 import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
@@ -76,7 +75,6 @@ export function SidebarBotsSectionContent({
   sidebarOpen?: boolean
   Entry?: React.ComponentType<React.ComponentProps<typeof BotEntry>>
 }): React.JSX.Element {
-  const t = useTranslate()
   const hasRequests = useSharedBotRequests(!windowScoped).length > 0 && !windowScoped
   const savedCollapsed = useAppStoreKey('collapsedGroups', (s) => s.has(group.BOTS_GROUP_KEY))
   const activeRoomId = useAppStore(selectActiveBotGroupRoomId)
@@ -163,7 +161,9 @@ export function SidebarBotsSectionContent({
   const draggingId = drag.state.draggingGroupId
   const showNoFolder =
     draggingId && grouped && drag.draggedKeys.some((key) => grouped.byKey.has(key))
-  const listShown = !collapsed && rows.length > 0
+  const directory = !windowScoped && !tabScoped && !searchOpen
+  const [employees, expand] = useState(false)
+  const listShown = !collapsed && rows.length > 0 && (!directory || employees)
   // Previous/Next workspace reaches the bot rows on screen, and a held key previews them as in Projects.
   cycle.useBotsKeyboardCyclePublication({ entries, listRef, listShown, onOpenBot })
   const { keyboardPreview, isActiveHome } = cycle.useBotsActiveHome(botWorkspaceId, entries)
@@ -275,10 +275,13 @@ export function SidebarBotsSectionContent({
                 collapsed && 'hidden'
               )}
             >
+              {directory && !collapsed && (
+                <OrganizationSidebar expanded={employees} toggle={() => expand(!employees)} />
+              )}
               {/* Shares offered to this account sit first, where each agent will join the list. */}
               {collapsed || windowScoped ? null : <SharedBotRequestRows />}
               {/* A room kept after its last bot went still lists, so it can be opened or deleted. */}
-              {collapsed ? null : (
+              {collapsed || (directory && !employees && !revealId) ? null : (
                 <>
                   {hasEntries && !arranged.length && (
                     <BotSidebarFilterHint focusRef={search.buttonRef} />
@@ -378,15 +381,7 @@ export function SidebarBotsSectionContent({
                       bot={bot}
                     />
                   ))}
-                  {showNoFolder && (
-                    <div
-                      data-bot-no-folder=""
-                      className="sticky bottom-0 z-10 flex h-8 shrink-0 items-center justify-center gap-2 rounded-md border border-dashed border-worktree-sidebar-border bg-worktree-sidebar text-sm text-worktree-sidebar-foreground"
-                    >
-                      <FolderMinus className="size-4" />
-                      {t('bots.folders.none', 'No folder')}
-                    </div>
-                  )}
+                  {showNoFolder && <NoFolderTarget />}
                   {!grouped && draggingId !== null && drag.dropIndicatorY !== null ? (
                     <WorktreeSidebarDropIndicator y={drag.dropIndicatorY} />
                   ) : null}

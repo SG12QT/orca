@@ -70,7 +70,7 @@ export function BotSidebarSectionHeader({
   return (
     <SidebarSectionHeader
       customizeSection={windowScoped ? undefined : 'bots'}
-      title={t('bots.section.title', 'Bots')}
+      title={windowScoped ? t('bots.section.title', 'Bots') : '组织'}
       sectionId="bots"
       reorderable={!windowScoped && reorderable}
       flushTop={flushTop}

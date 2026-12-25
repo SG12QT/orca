@@ -7,6 +7,7 @@ import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useTranslate } from '@/i18n/use-translate'
 import { callBotRpc } from '@/lib/bot-hosts'
 
+const OrganizationPage = lazy(() => import('./OrganizationPage'))
 const TeamMonitor = lazy(() => import('./TeamMonitor'))
 const TeamProfiles = lazy(() => import('./TeamProfiles'))
 const RoleDesk = lazy(() => import('./RoleDesk'))
@@ -20,6 +21,18 @@ const tabs = {
 export default function ResourceHubPage() {
   const monitor = useAppStoreKey('resourceCenterRequest', (r) => r?.monitor)
   const audit = useAppStoreKey('resourceCenterRequest', (r) => r?.audit)
+  const org = useAppStoreKey('resourceCenterRequest', (r) => r?.organization)
+  if (org) {
+    return (
+      <RailPage as="main" data-rail-page-focus-target="" aria-label="组织管理" tabIndex={-1}>
+        <div className="min-h-0 flex-1 overflow-auto">
+          <Suspense fallback={<div className="p-5">加载团队…</div>}>
+            <OrganizationPage key={JSON.stringify(org)} target={org} />
+          </Suspense>
+        </div>
+      </RailPage>
+    )
+  }
   if (monitor) {
     return (
       <RailPage as="main" data-rail-page-focus-target="" aria-label="团队监控" tabIndex={-1}>
