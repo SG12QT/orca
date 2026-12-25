@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { HUB_PARTITION, resourceHubUrl } from '../../../../shared/bots/resource-hub'
 import { Button } from '@/components/ui/button'
 import { RailPage } from '@/components/rail-page/RailPage'
@@ -6,7 +6,15 @@ import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useTranslate } from '@/i18n/use-translate'
 import { callBotRpc } from '@/lib/bot-hosts'
 
+const RoleDesk = lazy(() => import('./RoleDesk'))
+const tabs = {
+  library: '资源库',
+  review: '待我审核',
+  releases: '全局角色与版本',
+  delivery: '能力分发'
+}
 export default function ResourceHubPage() {
+  const [tab, change] = useState<keyof typeof tabs>('library')
   const request = useAppStoreKey('resourceCenterRequest')
   const t = useTranslate()
   const [phase, setPhase] = useState<'starting' | 'loading' | 'ready' | 'failed'>('starting')
@@ -69,6 +77,9 @@ export default function ResourceHubPage() {
       guest.removeEventListener('render-process-gone', failed)
     }
   }, [mount, request])
+  useEffect(() => {
+    change('library')
+  }, [request])
   const title = t('projectTeam.library', 'Resource center')
   return (
     <RailPage
@@ -79,7 +90,25 @@ export default function ResourceHubPage() {
       tabIndex={-1}
       className="outline-none"
     >
-      <div className="relative min-h-0 flex-1">
+      <div className="flex flex-wrap gap-1 border-b bg-worktree-sidebar px-4 py-2">
+        {(Object.keys(tabs) as (keyof typeof tabs)[]).map((key) => (
+          <Button
+            key={key}
+            size="sm"
+            variant={key === tab ? 'secondary' : 'ghost'}
+            aria-pressed={key === tab}
+            onClick={() => change(key)}
+          >
+            {tabs[key]}
+          </Button>
+        ))}
+      </div>
+      {tab !== 'library' && (
+        <Suspense fallback={null}>
+          <RoleDesk key={tab} view={tab} />
+        </Suspense>
+      )}
+      <div hidden={tab !== 'library'} className="relative min-h-0 flex-1">
         {mount && (
           <webview
             ref={view}

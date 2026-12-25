@@ -43,6 +43,7 @@ export function ReleasePanel({ data, busy, run }: Props) {
     knowledge: t('projectTeam.capKnowledge', 'Knowledge'),
     skill: 'Skill',
     workflow: 'Workflow',
+    counterexample: '反例',
     duty: t('projectTeam.capDuty', 'Role guidance')
   }
   function card(item: Capability | undefined, heading: string) {

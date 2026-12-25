@@ -1,5 +1,6 @@
 import type { StructuredAgentSessionTurnContextPlan as TurnPlan } from '../native-chat/agent-session-wire/structured-agent-session-turn-context'
 import { botsRootFolder } from './bot-home'
+import { filesFor } from './role-assets'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { z } from 'zod'
@@ -15,11 +16,16 @@ import {
 import { durableWriteTempPath, writeFileDurable } from '../filesystem/durable-file-write'
 import { readSettingsFile, withSettingsFileLock } from '../settings-file/settings-file-io'
 
-const version = z.object({ at: z.string(), reason: z.string(), ids: z.array(z.string()) })
+const version = z.object({
+  at: z.string(),
+  reason: z.string(),
+  ids: z.array(z.string()),
+  bundle: z.object({ role: z.string(), version: z.number(), ids: z.array(z.string()) }).optional()
+})
 const ledgerSchema = z.object({
   schema: z.literal(1),
   revision: z.number().int().nonnegative(),
-  records: z.array(capabilityBody.extend({ id: z.string() })),
+  records: z.array(capabilityBody.extend({ id: z.string(), asset: z.boolean().optional() })),
   tracks: z.array(
     z.object({ bot: z.string(), drafts: z.array(z.string()), history: z.array(version) })
   )
@@ -70,11 +76,21 @@ function history(db: Ledger, t: Track): Release[] {
     }))
   ]
 }
-function publish(t: Track, items: Capability[], reason: string) {
+function publish(
+  t: Track,
+  items: Capability[],
+  reason: string,
+  bundle?: Track['history'][number]['bundle']
+) {
   if (items.length > 24 || JSON.stringify(items).length > 24000) {
     throw new Error('每个 Bot 最多启用 24 项、合计 24000 字符，请先精简内容')
   }
-  t.history.push({ at: new Date().toISOString(), reason, ids: items.map((item) => item.id) })
+  t.history.push({
+    at: new Date().toISOString(),
+    reason,
+    ids: items.map((item) => item.id),
+    bundle
+  })
 }
 async function save(root: string, db: Ledger) {
   db.revision++
@@ -159,7 +175,12 @@ export async function capabilities(
           if (prior?.content === item.content && prior.source === item.source) {
             throw new Error('全局已有相同内容')
           }
-          publish(global, [...items.filter((v) => v !== prior), item], 'publish')
+          publish(
+            global,
+            [...items.filter((v) => v !== prior), item],
+            'publish',
+            global.history.at(-1)?.bundle
+          )
         }
         member.drafts = member.drafts.filter((id) => id !== command.id)
       } else if (command.op === 'rollback') {
@@ -168,7 +189,12 @@ export async function capabilities(
         if (!release || command.version === target.history.length) {
           throw new Error('请选择历史版本')
         }
-        publish(target, release.items, `rollback:${command.version}`)
+        publish(
+          target,
+          release.items,
+          `rollback:${command.version}`,
+          target.history[command.version - 1]?.bundle
+        )
       } else {
         const before = current(db, member)
         const after = current(db, global)
@@ -220,9 +246,17 @@ export async function activeCapabilities(root: string, bot: string) {
   }
   return {
     version: t.history.length,
-    items: current(db, t).map(({ kind, title, content }) => ({ kind, title, content }))
+    items: await Promise.all(
+      current(db, t).map(async (item) => ({
+        kind: item.kind,
+        title: item.title,
+        content: item.content,
+        files: await filesFor(root, item)
+      }))
+    )
   }
 }
+export const roleLedger = { read, track, current, publish, save, history, resolve, file }
 export async function withCapabilities(
   bot: string,
   plan: TurnPlan | null

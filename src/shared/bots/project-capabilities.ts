@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 export const capabilityBody = z
   .object({
-    kind: z.enum(['knowledge', 'skill', 'workflow', 'duty']),
+    kind: z.enum(['knowledge', 'skill', 'workflow', 'duty', 'counterexample']),
     title: z.string().trim().min(1).max(120),
     content: z.string().trim().min(1).max(6000),
     source: z.string().trim().min(1).max(400)
@@ -33,7 +33,7 @@ export const capabilityCommand = z.discriminatedUnion('op', [
 ])
 export type CapabilityCommand = z.infer<typeof capabilityCommand>
 export type CapabilityBody = z.infer<typeof capabilityBody>
-export type Capability = CapabilityBody & { id: string }
+export type Capability = CapabilityBody & { id: string; asset?: boolean }
 export type Release = { version: number; at: string; reason: string; items: Capability[] }
 export type CapabilitiesView = {
   revision: number

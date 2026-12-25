@@ -1,3 +1,5 @@
+import { collect } from './project-review-inbox'
+import { botsRootFolder } from './bot-home'
 import { randomUUID } from 'node:crypto'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
 import { seatFor, type TeamTask } from '../../shared/bots/project-team'
@@ -45,7 +47,7 @@ function settle(groups: BotGroupRuntime, group: BotGroup, task: TeamTask) {
   if (status === 'running') {
     return group
   }
-  return persist(groups, group, {
+  const updated = persist(groups, group, {
     ...task,
     status,
     result: sliceTailAtCodeUnitLimit(
@@ -53,6 +55,19 @@ function settle(groups: BotGroupRuntime, group: BotGroup, task: TeamTask) {
       1600
     )
   })
+  if (
+    status === 'done' &&
+    task.digestFor &&
+    task.captureReview &&
+    group.team?.autoReview &&
+    group.team.curatorBotId === task.botId &&
+    turn.reply
+  ) {
+    void collect(botsRootFolder(), updated, { ...task, status }, turn.reply).catch(() =>
+      console.warn('[team] automatic candidate skipped; review the task manually')
+    )
+  }
+  return updated
 }
 
 async function launch(

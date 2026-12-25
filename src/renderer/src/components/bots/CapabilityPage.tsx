@@ -172,6 +172,7 @@ function Workspace({
     knowledge: t('projectTeam.capKnowledge', 'Knowledge'),
     skill: 'Skill',
     workflow: 'Workflow',
+    counterexample: '反例',
     duty: t('projectTeam.capDuty', 'Role guidance')
   }
   async function run(command: CapabilityCommand) {

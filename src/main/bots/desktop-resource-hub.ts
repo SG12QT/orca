@@ -3,7 +3,7 @@ import { access, readFile } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
-const revision = 'cde736295c5443d34fef60139ff95dd932fcf65f'
+const revision = '6ab2763846d98eb76d70d69d6e61a91d34d7a700'
 const origin = 'http://127.0.0.1:8100'
 let directory: string | undefined
 let starting: Promise<void> | undefined

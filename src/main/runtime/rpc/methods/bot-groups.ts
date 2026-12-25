@@ -58,6 +58,18 @@ export const BOT_GROUP_METHODS = [
     params: ProjectResources,
     handler: async (params, context) => {
       assertBotGroupOwner(context)
+      if (params.action === 'hub') {
+        const { roleLibrary, roleOperations } = await import('../../../bots/role-hub')
+        const command = params.command
+        if (command.op === 'catalog' || command.op === 'release') {
+          if (context.caller?.kind !== 'desktop') {
+            throw new Error('请在本机桌面审核发布')
+          }
+          return roleLibrary(command)
+        }
+        context.runtime.bots.assertEnabled()
+        return roleOperations(await botGroups(context.runtime), command)
+      }
       const { readLocalLibrary, projectResources } = await import('../../../bots/project-resources')
       if (
         params.action === 'publishKnowledge' ||
@@ -103,6 +115,7 @@ export const BOT_GROUP_METHODS = [
         teamInheritance: true,
         teamBotReuse: true,
         teamCapabilities: true,
+        teamRoleHub: true,
         teamParallel: true,
         teamRemoteDiscussion: true,
         teamContext: true

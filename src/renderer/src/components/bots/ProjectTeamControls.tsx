@@ -2,6 +2,8 @@ import { useTranslate } from '@/i18n/use-translate'
 import { useState } from 'react'
 import { Users, MessagesSquare, ListChecks } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import {
   Dialog,
@@ -101,6 +103,7 @@ export function ProjectTeamControls({ group, onChange, threadId }: Props) {
     setDraft({
       parallelism: group.team?.parallelism,
       curatorBotId: group.team?.curatorBotId,
+      autoReview: group.team?.autoReview,
       mode: group.team?.mode ?? 'discussion',
       seats: group.members.map((m) => seatFor(group.team, m.botId))
     })
@@ -196,7 +199,11 @@ export function ProjectTeamControls({ group, onChange, threadId }: Props) {
                     <Select
                       value={draft.curatorBotId ?? 'off'}
                       onValueChange={(v) =>
-                        setDraft({ ...draft, curatorBotId: v === 'off' ? undefined : v })
+                        setDraft({
+                          ...draft,
+                          autoReview: false,
+                          curatorBotId: v === 'off' ? undefined : v
+                        })
                       }
                     >
                       <SelectTrigger
@@ -222,6 +229,15 @@ export function ProjectTeamControls({ group, onChange, threadId }: Props) {
                       'Add a dependent review task for new work. Drafts stay on the board until reviewed.'
                     )}
                   </p>
+                  {draft.curatorBotId && (
+                    <Label className="flex items-center gap-2 text-xs">
+                      <Checkbox
+                        checked={draft.autoReview === true}
+                        onCheckedChange={(v) => setDraft({ ...draft, autoReview: v === true })}
+                      />
+                      仅收集新任务的已完成复盘报告，送到资源中心待审，不自动发布
+                    </Label>
+                  )}
                 </div>
               ) : (
                 <p className="text-xs text-muted-foreground">

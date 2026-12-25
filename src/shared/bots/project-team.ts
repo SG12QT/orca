@@ -16,6 +16,7 @@ export const TeamConfig = lazyZodSchema(() =>
     mode: z.enum(['discussion', 'execution']),
     parallelism: z.number().int().min(1).max(4).optional(),
     curatorBotId: z.string().min(1).optional(),
+    autoReview: z.boolean().optional(),
     seats: z.array(TeamSeat).max(32)
   })
 )
@@ -35,6 +36,7 @@ export const TeamTask = lazyZodSchema(() =>
     id: taskNumber,
     status: z.enum(['draft', 'waiting', 'running', 'done', 'failed', 'verify', 'cancelled']),
     digestFor: taskNumber.optional(),
+    captureReview: z.boolean().optional(),
     messageId: z.string().uuid().optional(),
     result: z.string().max(1600).optional()
   })
@@ -51,6 +53,12 @@ export const TeamAction = lazyZodSchema(() =>
     z.object({ kind: z.literal('start'), id: taskNumber.optional() }),
     z.object({ kind: z.literal('cancel'), id: taskNumber }),
     z.object({ kind: z.literal('accept'), id: taskNumber }),
+    z.object({
+      kind: z.literal('workflow'),
+      botId: z.string().min(1),
+      title: z.string().min(1).max(120),
+      steps: z.array(z.string().trim().min(1).max(2500)).min(1).max(12)
+    }),
     z.object({ kind: z.literal('clear') })
   ])
 )
