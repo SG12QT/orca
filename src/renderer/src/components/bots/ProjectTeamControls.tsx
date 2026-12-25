@@ -1,3 +1,4 @@
+import UsageAudit from './UsageAudit'
 import { useTranslate } from '@/i18n/use-translate'
 import { useState } from 'react'
 import { TeamPageNav, type TeamPage } from './TeamPageNav'
@@ -130,6 +131,11 @@ export function ProjectTeamControls({ group, onChange, threadId, page, navigate 
           navigate(next)
         }}
       />
+      {(page === 'usage' || page === 'history') && (
+        <div className="min-h-0 flex-1 overflow-auto">
+          <UsageAudit key={page} group={group} history={page === 'history'} />
+        </div>
+      )}
       <section hidden={page !== 'context'} className="min-h-0 flex-1 overflow-auto p-5">
         {visited && (
           <ProjectContextDialog

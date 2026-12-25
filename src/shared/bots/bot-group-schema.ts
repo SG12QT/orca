@@ -37,6 +37,7 @@ export const BotGroupTurnSchema = lazyZodSchema(() =>
     operationId: z.string(),
     botId: z.string(),
     botName: z.string(),
+    auditModel: z.string().optional(),
     avatar: z.string().nullable(),
     avatarColor: BotAvatarColorSchema.nullable().optional().catch(undefined),
     avatarOutfit: BotStoredOutfitSchema.nullable().optional().catch(undefined),

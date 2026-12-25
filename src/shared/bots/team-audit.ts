@@ -21,3 +21,20 @@ export type TeamEvent = {
   model?: string
 }
 export type AuditPage = { events: TeamEvent[]; before?: number }
+export type UsageFact = {
+  id: string
+  at: number
+  session: string
+  operation?: string
+  agent: string
+  model?: string
+  turn: string
+  level: 'request' | 'turn'
+  total: number
+  input: number
+  output: number
+  read?: number
+  write?: number
+  reasoning?: number
+}
+export type UsagePage = { records: UsageFact[]; before?: number }

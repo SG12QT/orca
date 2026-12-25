@@ -118,7 +118,7 @@ export function createUiViewActions(set: UISliceSet, get: UISliceGet): Partial<U
       })),
     previousViewBeforeResourceCenter: 'terminal',
     resourceCenterRequest: null,
-    openResourceCenterPage: (graph) => {
+    openResourceCenterPage: (graph, audit = false) => {
       if (!isMainWindow()) {
         routeAppViewToMainWindow({ view: graph ? 'resourceGraph' : 'resourceCenter' })
         return
@@ -128,7 +128,7 @@ export function createUiViewActions(set: UISliceSet, get: UISliceGet): Partial<U
       }
       set((state) => ({
         activeView: 'resourceCenter',
-        resourceCenterRequest: graph === undefined ? state.resourceCenterRequest : { graph },
+        resourceCenterRequest: { graph: graph ?? false, audit },
         previousViewBeforeResourceCenter:
           state.activeView === 'resourceCenter'
             ? state.previousViewBeforeResourceCenter

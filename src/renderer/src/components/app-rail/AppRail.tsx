@@ -25,8 +25,7 @@ import {
   selectRailListState,
   selectRevealCurrentShown
 } from './app-rail-list-state'
-import { ResourceLauncher } from '../bots/ResourceLauncher'
-import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
+import { ResourceLauncher, useResourceItem } from '../bots/ResourceLauncher'
 import { ActivityRailButton } from './ActivityRailButton'
 import { RevealCurrentRailButton } from './RevealCurrentRailButton'
 import { WorkspaceBoardRailButton } from './WorkspaceBoardRailButton'
@@ -70,6 +69,7 @@ export function AppRail({
   const railListState = useAppStore(selectRailListState)
   const { workspacesActive, activityActive, listShowsWorkspaces, activityInbox } =
     decodeRailListState(railListState)
+  const { resourceItem, resources } = useResourceItem()
   const activeView = useAppStoreKey('activeView')
   const skillsPageAvailable = useAppStoreKey(
     'settings',
@@ -137,7 +137,6 @@ export function AppRail({
   const revealCurrentShown = workspacesActive && listVisible
   // The board is a drawer off the Workspaces list, so its toggle shows under the same condition.
   const workspaceBoardShown = revealCurrentShown && workspaceBoardAvailable
-  const resources = !isPairedWebClientWindow()
   const fixed = fixedRailItems(resources, activityInbox, revealCurrentShown, workspaceBoardShown)
   const partition = partitionAppRail(shownDestinations.length, capacity - fixed.slots)
   const railDestinations = shownDestinations.slice(0, partition.shownDestinations)
@@ -152,8 +151,7 @@ export function AppRail({
     ...fixed.trailing,
     'account'
   ]
-  const shownCurrentDestination =
-    currentDestination && shownDestinations.includes(currentDestination) ? currentDestination : null
+  const shownCurrentDestination = shownDestinations.find((id) => id === currentDestination)
   const activeItem: AppRailItemId | null = workspacesActive
     ? 'workspaces'
     : activityActive
@@ -163,7 +161,7 @@ export function AppRail({
           ? shownCurrentDestination
           : 'more'
         : activeView === 'resourceCenter'
-          ? activeView
+          ? resourceItem
           : activeView === 'settings'
             ? 'account'
             : null
@@ -377,6 +375,7 @@ export function AppRail({
             />
           </RailItem>
           {resources && <ResourceLauncher tabStop={tabStopItem === 'resourceCenter'} />}
+          {resources && <ResourceLauncher usage tabStop={tabStopItem === 'usageCenter'} />}
           {activityInbox ? (
             <ActivityRailButton
               active={activityActive}

@@ -1,7 +1,15 @@
-import { Users, MessagesSquare, ListChecks, BookOpen, ClipboardList } from 'lucide-react'
+import {
+  Users,
+  MessagesSquare,
+  ListChecks,
+  BookOpen,
+  ClipboardList,
+  History,
+  ChartColumn
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
-export type TeamPage = 'chat' | 'roles' | 'context' | 'board'
+export type TeamPage = 'chat' | 'roles' | 'context' | 'board' | 'history' | 'usage'
 export function TeamPageNav({
   execution,
   page,
@@ -16,7 +24,9 @@ export function TeamPageNav({
     ['chat', MessagesSquare, '讨论'],
     ['roles', Users, t('projectTeam.roles', 'Member roles')],
     ['context', BookOpen, t('projectTeam.context', 'Skills and memory')],
-    ['board', ClipboardList, t('projectTeam.board', 'Task board')]
+    ['board', ClipboardList, t('projectTeam.board', 'Task board')],
+    ['history', History, '执行记录'],
+    ['usage', ChartColumn, '用量审计']
   ] as const
   return (
     <nav

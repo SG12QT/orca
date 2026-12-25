@@ -1,3 +1,4 @@
+import { meterCodex } from './codex-meter'
 import { CODEX_RELAY_CONTINUATION_RETIRED } from '../../app-server/codex-relay-item-continuation'
 import { retireCodexRelayContinuation } from './codex-relay-continuation-retire'
 import { CODEX_TOKEN_USAGE_METHOD } from '../background-work/codex-subagent-activity'
@@ -27,8 +28,7 @@ import {
 export function createCodexJournalTranslator(
   deps: CodexJournalTranslatorDeps
 ): CodexJournalTranslator {
-  const { restoreThread: _history, ...live } = createCodexTranslation(deps)
-  return live
+  return createCodexTranslation(deps, true)
 }
 
 export function createCodexHistoryTranslator(
@@ -39,8 +39,10 @@ export function createCodexHistoryTranslator(
 }
 
 function createCodexTranslation(
-  deps: CodexJournalTranslatorDeps
+  base: CodexJournalTranslatorDeps,
+  live = false
 ): CodexJournalTranslator & CodexHistoryTranslator {
+  const { deps, observe } = meterCodex(base, live)
   const {
     activeTurns,
     commands,
@@ -185,6 +187,9 @@ function createCodexTranslation(
         if (event.method === CODEX_TOKEN_USAGE_METHOD) {
           const capturedAt = event.observedAt ?? deps.now?.() ?? Date.now()
           const { threadId, params } = event
+          if (threadId === primaryThreadId) {
+            observe?.(threadId, params, capturedAt, activeTurns.current(threadId) ?? undefined)
+          }
           compactions.observeUsage(threadId, params)
           contextUsage.recordPrimary(primaryThreadId, {
             activeTurns,

@@ -58,6 +58,10 @@ export const BOT_GROUP_METHODS = [
     params: ProjectResources,
     handler: async (params, context) => {
       assertBotGroupOwner(context)
+      if (params.action === 'usage') {
+        const { usagePage } = await import('../../../usage/model-usage-ledger')
+        return usagePage(params.before)
+      }
       if (params.action === 'history') {
         const groups = await discoverStoredBotGroups(context.runtime)
         return groups?.store.readTeamHistory(params.groupId, params.before) ?? { events: [] }

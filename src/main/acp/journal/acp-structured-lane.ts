@@ -61,6 +61,9 @@ export type AcpStructuredLaneDeps = {
 }
 
 export class AcpStructuredLane {
+  get usageIdentity() {
+    return { session: this.deps.sessionId, agent: this.deps.agent }
+  }
   readonly translator: AcpTimelineTranslator
   private readonly assembler: ProviderTimelineAssembler
   private readonly backlog: AcpLaneEntry[] = []
@@ -81,10 +84,7 @@ export class AcpStructuredLane {
 
   constructor(private readonly deps: AcpStructuredLaneDeps) {
     this.logger = neverThrowingStructuredAgentSessionLogger(deps.logger)
-    this.requestIdentity = createLegacyProviderTimelineIdentityScheme({
-      agent: deps.agent,
-      sessionId: deps.sessionId
-    })
+    this.requestIdentity = createLegacyProviderTimelineIdentityScheme(deps)
     this.translator = new AcpTimelineTranslator({
       sessionId: deps.providerSessionId,
       dialect: deps.dialect,

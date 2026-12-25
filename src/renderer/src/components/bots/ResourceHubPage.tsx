@@ -1,3 +1,4 @@
+import UsageAudit from './UsageAudit'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { HUB_PARTITION, resourceHubUrl } from '../../../../shared/bots/resource-hub'
 import { Button } from '@/components/ui/button'
@@ -16,6 +17,18 @@ const tabs = {
   kit: '配置研发 Bot'
 }
 export default function ResourceHubPage() {
+  const audit = useAppStoreKey('resourceCenterRequest', (r) => r?.audit)
+  return audit ? (
+    <RailPage as="main" data-rail-page-focus-target="" aria-label="用量中心" tabIndex={-1}>
+      <div className="min-h-0 flex-1 overflow-auto">
+        <UsageAudit />
+      </div>
+    </RailPage>
+  ) : (
+    <ResourceLibrary />
+  )
+}
+function ResourceLibrary() {
   const [tab, change] = useState<keyof typeof tabs>('library')
   const [configuring, setConfiguring] = useState(false)
   const request = useAppStoreKey('resourceCenterRequest')

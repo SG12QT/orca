@@ -1,3 +1,4 @@
+import { projectBotLaunch } from './project-bot-parent'
 import {
   botGroupContext,
   type BotGroup,
@@ -56,6 +57,7 @@ export async function reserveGroupTurns(
         operationId,
         botId,
         botName,
+        auditModel: projectBotLaunch(bot, () => groups.runtime.bots.list()).launch?.model,
         avatar,
         ...(avatarColor ? { avatarColor } : {}),
         ...(avatarOutfit ? { avatarOutfit } : {}),

@@ -207,8 +207,8 @@ export type UISliceCore = {
   openProjectResources: (target: ProjectResourceTarget) => void
   closeProjectResources: () => void
   previousViewBeforeResourceCenter: Exclude<UiViewHistory, 'resourceCenter'>
-  resourceCenterRequest: { graph: boolean } | null
-  openResourceCenterPage: (graph?: boolean) => void
+  resourceCenterRequest: { graph: boolean; audit?: boolean } | null
+  openResourceCenterPage: (graph?: boolean, audit?: boolean) => void
   closeResourceCenterPage: () => void
   previousViewBeforeSkills: Exclude<UiViewHistory, 'skills'>
   previousViewBeforeMobile: Exclude<UiViewHistory, 'mobile'>
