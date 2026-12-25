@@ -24,6 +24,7 @@ export type { BotGroupLatestOrder, PendingGroupTurn }
 
 type BotGroupStoreBackendKeys =
   | keyof typeof botGroupReplyDbMethods
+  | 'readTeamHistory'
   | 'readTeamContext'
   | 'saveTeamContext'
   | 'ensureBotGroupTables'
@@ -284,6 +285,9 @@ export class BotGroupStore {
     this.backend.markBotGroupOperationsDelivered(operationIds)
   }
 
+  readTeamHistory(room?: string, before?: number) {
+    return this.backend.readTeamHistory(room, before)
+  }
   readTeamContext(...args: Parameters<BotGroupStoreBackend['readTeamContext']>) {
     return this.backend.readTeamContext(...args)
   }

@@ -1,3 +1,4 @@
+import { recordPosts } from './team-history'
 import { BotGroupMessageSchema } from '../../../../../shared/bots/bot-group-schema'
 import { lazyZodSchema } from '../../../../../shared/schema/lazy-zod-schema'
 import type { BotGroupMessage, BotGroupTurn } from '../../../../../shared/bots/bot-group'
@@ -126,6 +127,7 @@ export function appendBotGroupMessage(
     this.db
       .prepare('INSERT INTO bot_group_messages(id, group_id, record) VALUES (?, ?, ?)')
       .run(message.id, message.groupId, JSON.stringify(message))
+    recordPosts(this, message, false)
     for (const { requestId } of message.remoteAsks ?? []) {
       this.db
         .prepare(
@@ -157,9 +159,12 @@ export function updateBotGroupMessage(
   { sequence: _sequence, ...message }: BotGroupMessage
 ): void {
   const turns = message.turns.map(({ workerDispatchIds: _workers, ...turn }) => turn)
-  this.db
-    .prepare('UPDATE bot_group_messages SET record = ? WHERE id = ? AND group_id = ?')
-    .run(JSON.stringify({ ...message, turns }), message.id, message.groupId)
+  runBotGroupTransaction.call(this, () => {
+    this.db
+      .prepare('UPDATE bot_group_messages SET record = ? WHERE id = ? AND group_id = ?')
+      .run(JSON.stringify({ ...message, turns }), message.id, message.groupId)
+    recordPosts(this, message, true)
+  })
 }
 
 export function retargetBotGroupMessage(

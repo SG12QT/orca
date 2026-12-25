@@ -1,3 +1,4 @@
+import { ensureTeamHistory, recordTeamChange, readTeamHistory } from './team-history'
 import {
   BotGroupLatestSchema,
   BotGroupSchema,
@@ -102,6 +103,7 @@ export function ensureBotGroupTables(this: OrchestrationDbConnection): boolean {
     CREATE TABLE IF NOT EXISTS bot_group_remote_asks (request_id TEXT PRIMARY KEY, message_id TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS bot_group_remote_asks_message ON bot_group_remote_asks(message_id);
     CREATE TABLE IF NOT EXISTS bot_group_remote_asks_scanned (id INTEGER PRIMARY KEY CHECK (id = 1), sequence INTEGER NOT NULL);`)
+  ensureTeamHistory(this)
   ensureBotGroupReplyTables(this)
   ensureBotGroupReplyIntents(this)
   for (const [table, field] of KEPT_FIELDS) {
@@ -210,11 +212,17 @@ export function putBotGroup(
   this: OrchestrationDbConnection,
   group: BotGroup | LegacyBotGroup
 ): void {
-  this.db
-    .prepare(
-      'INSERT INTO bot_groups(id, record) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET record = excluded.record'
-    )
-    .run(group.id, JSON.stringify({ ...group, remoteMembers: group.remoteMembers ?? [] }))
+  botGroupMessageDbMethods.runBotGroupTransaction.call(this, () => {
+    if ('folderWorkspaceId' in group && group.teamWorkspace) {
+      const before = readBotGroupRecord.call(this, group.id)
+      recordTeamChange(this, group, typeof before === 'string' ? undefined : before)
+    }
+    this.db
+      .prepare(
+        'INSERT INTO bot_groups(id, record) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET record = excluded.record'
+      )
+      .run(group.id, JSON.stringify({ ...group, remoteMembers: group.remoteMembers ?? [] }))
+  })
 }
 
 export function deleteBotGroup(this: OrchestrationDbConnection, groupId: string): void {
@@ -237,6 +245,7 @@ export function deleteBotGroup(this: OrchestrationDbConnection, groupId: string)
 }
 
 const botGroupStoreDbMethods = {
+  readTeamHistory,
   readTeamContext,
   saveTeamContext,
   ensureBotGroupTables,

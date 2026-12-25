@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { changeTasks } from '../../shared/bots/project-team-tasks'
 import { scheduleTeam } from './project-team-scheduler'
 import type { Bot } from '../../shared/bot-types'
@@ -36,6 +37,18 @@ export function updateProjectTeam(
         : { ...team, tasks: changeTasks(team, action) }
   }
 
+  const run = action.kind === 'workflow' ? randomUUID() : undefined
+  const before = new Map(tasks.map((t) => [t.id, t]))
+  for (const task of next.team?.tasks ?? []) {
+    const old = before.get(task.id)
+    if (!old) {
+      task.auditId = randomUUID()
+      task.workflowRunId = run
+    }
+    if (task.status === 'waiting' && old?.status !== 'waiting') {
+      task.attempt = (old?.attempt ?? (old && old.status !== 'draft' ? 1 : 0)) + 1
+    }
+  }
   groups.store.put(next)
   groups.changed()
   if (action.kind !== 'configure') {

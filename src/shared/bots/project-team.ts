@@ -33,6 +33,9 @@ const TaskDraft = lazyZodSchema(() =>
 )
 export const TeamTask = lazyZodSchema(() =>
   TaskDraft.extend({
+    auditId: z.string().uuid().optional(),
+    workflowRunId: z.string().uuid().optional(),
+    attempt: z.number().int().nonnegative().optional(),
     id: taskNumber,
     status: z.enum(['draft', 'waiting', 'running', 'done', 'failed', 'verify', 'cancelled']),
     digestFor: taskNumber.optional(),
