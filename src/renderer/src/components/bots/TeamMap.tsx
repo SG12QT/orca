@@ -30,16 +30,18 @@ export default function TeamMap({
   members,
   active,
   initialRun,
+  initialNetwork = false,
   animate = true
 }: {
   group: BotGroup
   members: Person[]
   active?: TeamEvent[]
   initialRun?: string
+  initialNetwork?: boolean
   animate?: boolean
 }) {
   const [state, set] = useState<Data>()
-  const [net, network] = useState(false)
+  const [net, network] = useState(initialNetwork)
   const [all, full] = useState(false)
   const [owner, showOwner] = useState(true)
   const [chosen, pick] = useState('')

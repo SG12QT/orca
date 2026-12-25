@@ -1,3 +1,5 @@
+import type { StudioSignal } from '../../../../shared/bots/team-studio'
+import type { Bot } from '../../../../shared/bot-types'
 import type { TeamEvent } from '../../../../shared/bots/team-audit'
 import type { BotGroup } from '../../../../shared/bots/bot-group'
 import { totals, type Data } from './usage-audit-data'
@@ -16,8 +18,17 @@ export function taskLabel(t: TeamTask) {
   return t.superseded ? '已返工' : t.paused ? '已暂停' : statusText[t.status]
 }
 
-export type Person = { id: string; name: string; agent?: string }
-export type Pulse = { group: BotGroup; updatedAt: number; members: Person[]; active: TeamEvent[] }
+export type Person = { id: string; name: string; agent?: string; model?: string } & Partial<
+  Pick<Bot, 'avatar' | 'avatarColor' | 'avatarOutfit' | 'paused'>
+>
+export type Pulse = {
+  group: BotGroup
+  updatedAt: number
+  members: Person[]
+  active: TeamEvent[]
+  signals?: StudioSignal[]
+  capturedAt?: number
+}
 export type Vertex = {
   id: string
   label: string
