@@ -242,7 +242,11 @@ export function BotGroupChat({
     })
   const [view, setView] = useState<{ id: string; page: TeamPage }>()
   const page =
-    group?.teamWorkspace && !surface.find.isOpen && view?.id === roomId ? view.page : 'chat'
+    group?.teamWorkspace && !surface.find.isOpen
+      ? view?.id === roomId
+        ? view.page
+        : 'leader'
+      : 'chat'
   const pendingRow = pendingPost && !ownerRows.has(pendingPost.id) ? pendingPost : null
   return (
     <NativeChatPaneFileDropSurface className="relative flex h-full min-h-0 min-w-0 w-full">

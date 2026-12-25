@@ -1,4 +1,10 @@
+import { useState } from 'react'
 import {
+  MessageCircle,
+  Activity,
+  Files,
+  UsersRound,
+  Ellipsis,
   Users,
   GitBranch,
   Network,
@@ -12,6 +18,10 @@ import {
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 export type TeamPage =
+  | 'leader'
+  | 'activity'
+  | 'artifacts'
+  | 'unit'
   | 'chat'
   | 'roles'
   | 'context'
@@ -21,17 +31,24 @@ export type TeamPage =
   | 'flow'
   | 'graph'
 export function TeamPageNav({
+  bound,
   execution,
   page,
   navigate
 }: {
+  bound: boolean
   execution: boolean
   page: TeamPage
   navigate: (p: TeamPage) => void
 }) {
   const t = useTranslate()
+  const [extra, show] = useState(false)
   const tabs = [
-    ['chat', MessagesSquare, '讨论'],
+    ['leader', MessageCircle, '负责人对话'],
+    ['activity', Activity, '协作动态'],
+    ['artifacts', Files, '交付产物'],
+    ['unit', UsersRound, '团队配置'],
+    ['chat', MessagesSquare, '群聊'],
     ['roles', Users, t('projectTeam.roles', 'Member roles')],
     ['context', BookOpen, t('projectTeam.context', 'Skills and memory')],
     ['board', ClipboardList, t('projectTeam.board', 'Task board')],
@@ -51,19 +68,25 @@ export function TeamPageNav({
           ? t('projectTeam.execution', 'Execution mode')
           : t('projectTeam.discussion', 'Discussion mode')}
       </span>
-      {tabs.map(([key, Icon, label]) => (
-        <Button
-          key={key}
-          size="xs"
-          data-team-page={key}
-          aria-pressed={page === key}
-          variant={page === key ? 'secondary' : 'ghost'}
-          onClick={() => navigate(key)}
-        >
-          <Icon />
-          {label}
-        </Button>
-      ))}
+      {tabs
+        .filter(([key], i) => (!bound || key !== 'roles') && (extra || i < 5 || page === key))
+        .map(([key, Icon, label]) => (
+          <Button
+            key={key}
+            size="xs"
+            data-team-page={key}
+            aria-pressed={page === key}
+            variant={page === key ? 'secondary' : 'ghost'}
+            onClick={() => navigate(key)}
+          >
+            <Icon />
+            {label}
+          </Button>
+        ))}
+      <Button size="xs" variant="ghost" aria-expanded={extra} onClick={() => show(!extra)}>
+        <Ellipsis />
+        {extra ? '收起' : '更多'}
+      </Button>
     </nav>
   )
 }

@@ -1,3 +1,5 @@
+import { TeamUnitList } from './TeamUnitList'
+import type { Unit } from '../../../../shared/bots/leader-schema'
 import { useEffect, useRef, useState } from 'react'
 import { botRefKey } from '@/lib/bot-hosts'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
@@ -117,6 +119,20 @@ export default function ProjectTeamDialog({
           mixable(bot.hostId) &&
           !isRelayedWslBotHost(bot.hostId))
   )
+  function selectUnit(u: Unit) {
+    const items = u.positions.map((p) =>
+      candidates.find((b) => b.hostId === target.hostId && (b.teamParentId ?? b.id) === p.botId)
+    )
+    if (items.some((b) => !b)) {
+      setError('该组部分成员不可用，请检查主机和全局 Bot。')
+      return
+    }
+    setError(null)
+    setGlobalIds([])
+    setFresh([])
+    setPicked(items.map((b) => botRefKey(b!)))
+    setName(u.name.slice(0, 64))
+  }
   const chosen = candidates.filter((b) => picked.includes(botRefKey(b)))
   const remote = chosen.filter((b) => b.hostId !== target.hostId)
   const included = [
@@ -260,10 +276,7 @@ export default function ProjectTeamDialog({
         <DialogHeader>
           <DialogTitle>{t('projectTeam.title', 'Project Agent Team')}</DialogTitle>
           <DialogDescription>
-            {t(
-              'projectTeam.description',
-              'Members start in this workspace. All reply by default. Use @ to ask one member.'
-            )}
+            选择当前项目成员。创建后可与负责人对话，或在群聊中自由讨论。
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-2">
@@ -318,6 +331,12 @@ export default function ProjectTeamDialog({
           ))}
         </div>
         <div className="space-y-2">
+          <TeamUnitList
+            unitHost={target.hostId}
+            enabled={enabled}
+            saving={saving}
+            selectUnit={selectUnit}
+          />
           <Label htmlFor="team-room-name">{t('projectTeam.name', 'New discussion name')}</Label>
           <Input
             id="team-room-name"

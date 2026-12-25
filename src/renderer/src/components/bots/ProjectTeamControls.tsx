@@ -1,3 +1,4 @@
+import { LeaderDesk } from './LeaderDesk'
 import TeamMap from './TeamMap'
 import WorkflowStudio from './WorkflowStudio'
 import UsageAudit from './UsageAudit'
@@ -119,13 +120,11 @@ export function ProjectTeamControls({ group, onChange, threadId, page, navigate 
   const [selectedRun, chooseRun] = useState<string>()
   const shared = { group, bots, save, saving, error, threadId, configure }
   const [visited, visit] = useState(false)
-  function closeContext() {
-    visit(false)
-    navigate('chat')
-  }
+
   return (
     <>
       <TeamPageNav
+        bound={!!group.team?.office}
         execution={group.team?.mode === 'execution'}
         page={page}
         navigate={(next) => {
@@ -133,12 +132,11 @@ export function ProjectTeamControls({ group, onChange, threadId, page, navigate 
             configure()
             return
           }
-          if (next === 'context') {
-            visit(true)
-          }
+          visit(next === 'context')
           navigate(next)
         }}
       />
+      <LeaderDesk {...shared} page={page} navigate={navigate} />
       <section hidden={page !== 'flow'} className="min-h-0 flex-1 overflow-auto p-5">
         <WorkflowStudio
           {...shared}
@@ -163,8 +161,8 @@ export function ProjectTeamControls({ group, onChange, threadId, page, navigate 
           <ProjectContextDialog
             group={group}
             bots={bots}
-            onBack={closeContext}
-            onSaved={closeContext}
+            onBack={() => navigate('chat')}
+            onSaved={() => navigate('chat')}
           />
         )}
       </section>
