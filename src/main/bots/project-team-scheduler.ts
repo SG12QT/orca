@@ -53,7 +53,13 @@ function settle(groups: BotGroupRuntime, group: BotGroup, task: TeamTask) {
   }
   const turn = post.turns[0]
   const verdict = taskVerdict(turn, isGroupTurnStopped(groups, post, turn))
-  const status = verdict === 'done' && task.checkpoint ? 'verify' : verdict
+  const recovered =
+    verdict === 'verify' &&
+    task.hallStep?.kind === 'bid' &&
+    turn.outcome === 'success' &&
+    turn.reply &&
+    !turn.reply.includes('TEAM_BLOCKED')
+  const status = recovered ? 'done' : verdict === 'done' && task.checkpoint ? 'verify' : verdict
   if (status === 'running') {
     return group
   }

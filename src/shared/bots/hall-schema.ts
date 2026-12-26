@@ -2,7 +2,7 @@ import * as z from 'zod'
 const n = z.number().int().positive()
 const zero = z.number().int().nonnegative()
 const text = z.string().trim().min(1)
-const report = text.max(1200)
+const report = text
 export const request = z.object({ version: zero, text: text.max(2400) })
 export const bid = z.object({ score: zero.max(100), message: report })
 export const meeting = z.object({
@@ -35,6 +35,8 @@ export const hallStep = z.object({
   write: z.boolean().optional(),
   scope: text.optional(),
   score: zero.optional(),
+  long: z.boolean().optional(),
+  omitted: z.boolean().optional(),
   tokens: zero.optional(),
   started: zero.optional(),
   ended: zero.optional(),
@@ -73,7 +75,15 @@ export const Hall = z.object({
   orders: meeting.shape.orders.optional(),
   paused: z.boolean().optional(),
   authorized: z.boolean().optional(),
-  events: z.array(z.object({ at: n, text: text.max(3000), who: text, task: n.optional() }))
+  events: z.array(
+    z.object({
+      at: n,
+      text: text.max(3000),
+      who: text,
+      task: n.optional(),
+      messageId: z.string().uuid().optional()
+    })
+  )
 })
 export type Hall = z.infer<typeof Hall>
 export const hallCommand = z.discriminatedUnion('op', [
@@ -81,6 +91,7 @@ export const hallCommand = z.discriminatedUnion('op', [
   z.object({ op: z.literal('pass'), task: n }),
   z.object({ op: z.literal('redo'), task: n, reason: text.max(900) }),
   z.object({ op: z.literal('revise'), reason: text.max(900) }),
+  z.object({ op: z.literal('recover'), task: n }),
   z.object({ op: z.literal('retry'), task: n }),
   z.object({ op: z.literal('pause') }),
   z.object({ op: z.literal('resume') }),

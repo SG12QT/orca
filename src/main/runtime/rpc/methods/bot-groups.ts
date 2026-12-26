@@ -1,3 +1,4 @@
+import { teamFeatures } from '../../../bots/team-features'
 import {
   BotGroupCreate,
   BotGroupRead,
@@ -118,24 +119,7 @@ export const BOT_GROUP_METHODS = [
       const groups = runtime.bots.enabled() ? await discoverStoredBotGroups(runtime) : null
       return {
         groups: groups?.store.listing() ?? [],
-        teamWorkspaces: true,
-        teamTasks: true,
-        teamBotScopes: true,
-        teamInheritance: true,
-        teamBotReuse: true,
-        teamCapabilities: true,
-        teamRoleHub: true,
-        teamMemberReuse: true,
-        teamHistory: true,
-        teamWorkflows: true,
-        teamStudio: true,
-        teamLeader: true,
-        teamOrganization: true,
-        teamCollaboration: true,
-        teamCouncil: true,
-        teamParallel: true,
-        teamRemoteDiscussion: true,
-        teamContext: true
+        ...teamFeatures
       }
     }
   }),
@@ -211,6 +195,13 @@ export const BOT_GROUP_METHODS = [
       assertBotGroupOwner(context)
       context.runtime.bots.assertEnabled()
       const groups = await botGroups(context.runtime)
+      if (params.hallReply) {
+        const { readHallReply } = await import('../../../bots/hall-recovery')
+        return {
+          ...groups.read(params),
+          hallReply: readHallReply(groups, params.groupId, params.hallReply)
+        }
+      }
       if (params.teamContext) {
         const { editProjectContext } = await import('../../../bots/project-team-context')
         const teamContext = await editProjectContext(groups, params.groupId, params.teamContext)

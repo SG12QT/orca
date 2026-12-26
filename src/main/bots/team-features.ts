@@ -1,0 +1,21 @@
+export const teamFeatures = {
+  teamWorkspaces: true,
+  teamTasks: true,
+  teamBotScopes: true,
+  teamInheritance: true,
+  teamBotReuse: true,
+  teamCapabilities: true,
+  teamRoleHub: true,
+  teamMemberReuse: true,
+  teamHistory: true,
+  teamWorkflows: true,
+  teamStudio: true,
+  teamLeader: true,
+  teamOrganization: true,
+  teamCollaboration: true,
+  teamCouncil: true,
+  teamParallel: true,
+  teamRemoteDiscussion: true,
+  teamRecovery: true,
+  teamContext: true
+} as const

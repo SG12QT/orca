@@ -12,7 +12,13 @@ export function requireState(
   }
 }
 export function event(s: State, who: string, text: string, task?: number) {
-  s.hall.events.push({ at: Date.now(), who, text, task })
+  s.hall.events.push({
+    at: Date.now(),
+    who,
+    text,
+    task,
+    messageId: task ? s.tasks[task - 1]?.messageId : undefined
+  })
 }
 export function add(
   s: State,

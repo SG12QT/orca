@@ -1,6 +1,7 @@
+import { readReport, summarize, convene, retryStep, rejectReport } from './hall-responses'
 import { bid, meeting, plan, reportBack, type HallCommand } from './hall-schema'
 import type { ProjectTeam, TeamTask } from './project-team'
-import { add, event, requireState, replace, rank, type State } from './hall-state'
+import { add, event, requireState, replace, type State } from './hall-state'
 function drafts(s: State) {
   const h = s.hall
   h.phase = 'approval'
@@ -44,33 +45,13 @@ function progress(s: State, t: TeamTask, raw: string) {
   const active = s.tasks.filter((x) => !x.superseded && x.hallStep?.kind === step.kind)
   const all = active.every((x) => x.status === 'done')
   const body = raw.replace(/\s*TEAM_DONE\s*$/u, '').trim()
-  const data =
-    step.kind === 'job'
-      ? undefined
-      : JSON.parse(body.replace(/^\x60{3}(?:json)?|\x60{3}$/gu, '').trim())
+  const data = step.kind === 'job' ? undefined : readReport(body)
   switch (step.kind) {
     case 'bid': {
       const b = bid.parse(data)
       step.score = b.score
-      t.result = b.message
-      if (all) {
-        const value = (a: TeamTask) =>
-          rank(
-            h.teams.find((x) => x.id === a.hallStep!.unitId)!,
-            a.hallStep!.score!
-          )
-        h.primary = active.sort((a, b) => value(b) - value(a))[0].hallStep!.unitId
-        const primary = h.teams.find((x) => x.id === h.primary)!
-        h.phase = 'meeting'
-        event(s, '负责人会议', `综合适配、负载与历史表现，由${primary.name}牵头`)
-        add(
-          s,
-          primary,
-          'conference',
-          '主持联合会议',
-          active.map((a) => a.id)
-        )
-      }
+      summarize(t, b.message)
+      convene(s)
       break
     }
     case 'conference': {
@@ -81,13 +62,23 @@ function progress(s: State, t: TeamTask, raw: string) {
         '计划必须包含主组'
       )
       for (const o of m.orders) {
-        requireState(h.teams[o.team - 1] && !seen.includes(o.team))
+        requireState(
+          h.teams[o.team - 1] &&
+            !seen.includes(o.team) &&
+            s.tasks.some(
+              (x) =>
+                x.hallStep?.kind === 'bid' &&
+                x.hallStep.unitId === h.teams[o.team - 1].id &&
+                x.status === 'done'
+            ),
+          '只能分派给本轮评估通过的组'
+        )
         earlier(o.after, seen)
         seen.push(o.team)
       }
       requireState(s.tasks.length + m.orders.length * 5 + 2 <= 64, '计划已达到上限，请新开需求')
       h.orders = m.orders
-      t.result = m.message
+      summarize(t, m.message)
       h.phase = 'planning'
       for (const o of m.orders) {
         add(
@@ -112,7 +103,7 @@ function progress(s: State, t: TeamTask, raw: string) {
         )
       })
       step.jobs = p.jobs
-      t.result = p.message
+      summarize(t, p.message)
       if (all && !s.tasks.some((x) => !x.superseded && x.hallStep?.kind === 'ratify')) {
         add(
           s,
@@ -126,7 +117,7 @@ function progress(s: State, t: TeamTask, raw: string) {
     }
     case 'ratify': {
       const r = reportBack.parse(data)
-      t.result = r.message
+      summarize(t, r.message)
       if (r.redo) {
         const p = s.tasks.find((x) => t.dependsOn.includes(x.id) && x.id === r.redo)
         requireState(p, '请退回本轮实际分派编号')
@@ -139,11 +130,11 @@ function progress(s: State, t: TeamTask, raw: string) {
     }
     case 'job':
       requireState(body, '缺少交付物')
-      t.result = body.slice(-1600)
+      summarize(t, body)
       break
     default: {
       const r = reportBack.parse(data)
-      t.result = r.message
+      summarize(t, r.message)
       if (r.redo) {
         const job = s.tasks.find(
           (x) =>
@@ -168,7 +159,12 @@ function progress(s: State, t: TeamTask, raw: string) {
     t.id
   )
 }
-export function transitionHall(team: ProjectTeam, task: TeamTask, raw?: string): State {
+export function transitionHall(
+  team: ProjectTeam,
+  task: TeamTask,
+  raw?: string,
+  allowRetry = true
+): State {
   const next = structuredClone(team) as State
   const t = next.tasks[task.id - 1]
   Object.assign(t, structuredClone(task))
@@ -188,14 +184,25 @@ export function transitionHall(team: ProjectTeam, task: TeamTask, raw?: string):
       progress(next, t, raw ?? '')
       return next
     } catch (e) {
-      t.result = `回复格式或分工无效，请检查原始消息。${String(e)}`.slice(0, 900)
+      const clean = structuredClone(team) as State
+      const failed = clean.tasks[task.id - 1]
+      Object.assign(failed, structuredClone(task))
+      failed.hallStep!.ended = Date.now()
+      rejectReport(clean, failed, e, allowRetry)
+      return clean
     }
   }
-  t.status = 'failed'
-  event(next, '调度', t.result || '请检查回复与完成标志', t.id)
+  if (t.status === 'cancelled') {
+    t.status = 'failed'
+    event(next, '调度', '已停止，不自动重试', t.id)
+    return next
+  }
+  const missing =
+    t.status === 'verify' && t.hallStep?.kind !== 'job' && raw && !raw.includes('TEAM_BLOCKED')
+  rejectReport(next, t, missing ? new SyntaxError('缺少完成标志') : undefined, allowRetry)
   return next
 }
-export function commandHall(team: ProjectTeam, c: HallCommand): State {
+export function commandHall(team: ProjectTeam, c: Exclude<HallCommand, { op: 'recover' }>): State {
   const s = structuredClone(team) as State,
     h = s.hall
   requireState(h && !['closed', 'cancelled'].includes(h.phase))
@@ -239,17 +246,14 @@ export function commandHall(team: ProjectTeam, c: HallCommand): State {
         h.teams.find((u) => u.id === h.primary)!,
         'conference',
         '重新协商',
-        live.filter((x) => x.hallStep?.kind === 'bid').map((x) => x.id),
+        live.filter((x) => x.hallStep?.kind === 'bid' && x.status === 'done').map((x) => x.id),
         c.reason
       )
       msg = c.reason
       break
     case 'retry':
-      requireState(t?.status === 'failed')
-      t.status = 'waiting'
-      t.attempt = (t.attempt ?? 1) + 1
-      t.messageId = undefined
-      t.result = undefined
+      requireState(t?.status === 'failed' && !t.hallStep?.omitted)
+      retryStep(t)
       msg = `重试 #${t.id}`
       break
     case 'pass':

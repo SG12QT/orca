@@ -50,6 +50,9 @@ export type BotGroupReplyRange = z.infer<typeof BotGroupReplyRangeSchema>
 
 export const BotGroupRead = lazyZodSchema(() =>
   Room.extend({
+    hallReply: z
+      .object({ task: z.number().int().positive(), messageId: z.string().uuid() })
+      .optional(),
     teamContext: TeamContextTarget.optional(),
     beforeSequence: z.number().int().positive().optional(),
     includeReplies: z.boolean().optional(),

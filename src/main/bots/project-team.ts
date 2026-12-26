@@ -1,3 +1,4 @@
+import { recoverBid } from './hall-recovery'
 import { commandHall } from '../../shared/bots/hall-engine'
 import { invitedStaff } from './organization-unit'
 import type { Partner } from '../../shared/bots/leader-schema'
@@ -40,7 +41,10 @@ function applyAction(
     if (action.kind !== 'hall' || !team.hall) {
       throw new Error('请从联合会议操作')
     }
-    const result = commandHall(team, action.input)
+    const result =
+      action.input.op === 'recover'
+        ? recoverBid(groups, group, action.input.task)
+        : commandHall(team, action.input)
     if (
       result.hall.authorized &&
       result.hall.phase === 'working' &&
