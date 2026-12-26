@@ -1,3 +1,6 @@
+import { BriefcaseBusiness, ListChecks } from 'lucide-react'
+import { openPm } from './ProjectTeamMenu'
+import { attention } from './PmRunView'
 import { supportsUnit } from '../../../../shared/bots/team-routing'
 import { useTranslate } from '@/i18n/use-translate'
 import { useState } from 'react'
@@ -23,12 +26,31 @@ export function OrganizationSidebar({
   const groups = useBotGroups(true)
   const labels = useBotHostLabels(dirs.map((d) => d.hostId))
   const units = dirs.flatMap((d) => (d.library?.units ?? []).map((u) => ({ host: d.hostId, u })))
-  const [folded, fold] = useState(false)
+  const [folded, fold] = useState(true)
   const target = useAppStoreKey('resourceCenterRequest', (r) => r?.organization)
   const visible = useAppStoreKey('activeView', (v) => v === 'resourceCenter')
   const open = (host = '', id = '') => openResourceCenter(false, false, false, [host, id])
   return (
     <div data-organization className="mx-1 shrink-0 space-y-1 pb-1">
+      <Button
+        data-pm-global
+        variant="ghost"
+        size="xs"
+        className="h-8 w-full justify-start pl-5"
+        onClick={() => openPm()}
+      >
+        <BriefcaseBusiness />
+        项目经理
+      </Button>
+      <Button
+        variant="ghost"
+        size="xs"
+        className="h-7 w-full justify-start pl-5"
+        onClick={() => openPm({ id: '', hostId: 'local', path: '', pm: 'todo' })}
+      >
+        <ListChecks />
+        待处理 {groups.filter((g) => g.team && attention(g.team)).length || null}
+      </Button>
       <div className="flex items-center">
         <Button
           variant="ghost"

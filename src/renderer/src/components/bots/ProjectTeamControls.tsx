@@ -1,5 +1,5 @@
+import { ManagedWork } from './ManagedWork'
 import { useTeamSeatOptions, initialConfig, type Props } from './team-seat-options'
-import { HallDesk } from './HallDesk'
 import { LeaderDesk } from './LeaderDesk'
 import TeamMap from './TeamMap'
 import WorkflowStudio from './WorkflowStudio'
@@ -99,26 +99,9 @@ export function ProjectTeamControls({ group, onChange, threadId, page, navigate 
   const [selectedRun, chooseRun] = useState<string>()
   const shared = { group, bots, save, saving, error, threadId, configure }
   const [visited, visit] = useState(false)
-  if (group.team?.hall) {
-    if (page === 'chat') {
-      return (
-        <Button size="sm" variant="outline" onClick={() => navigate('leader')}>
-          返回联合计划
-        </Button>
-      )
-    }
-    return (
-      <HallDesk
-        group={group}
-        team={group.team}
-        raw={() => navigate('chat')}
-        send={(input) => void save({ kind: 'hall', input })}
-        saving={saving}
-        error={error}
-      />
-    )
+  if (group.team?.pm || group.team?.hall) {
+    return <ManagedWork {...shared} page={page} navigate={navigate} />
   }
-
   return (
     <>
       <TeamPageNav

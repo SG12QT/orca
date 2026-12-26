@@ -30,13 +30,18 @@ export function ProjectTeamRows({ repo }: { repo: Repo }) {
   const viewing = useAppStoreKey('activeView', (view) => view === 'projectResources')
   const matches = useAppStoreKey(
     'projectResourceTarget',
-    (item) => item?.hostId === hostId && getRepoIdFromWorktreeId(item.id) === repo.id
+    (item) =>
+      !!item?.id &&
+      !item.pm &&
+      item.hostId === hostId &&
+      getRepoIdFromWorktreeId(item.id) === repo.id
   )
   const active = viewing && matches
   const id = getRepoMainWorktreeId(repo)
   const target = { id, path: repo.path, hostId, repoId: repo.id }
   const rooms = useBotGroups(enabled).filter(
     (g) =>
+      !g.team?.pm &&
       g.hostId === hostId &&
       g.teamWorkspace &&
       getRepoIdFromWorktreeId(g.teamWorkspace.id) === repo.id
@@ -62,12 +67,21 @@ export function ProjectTeamRows({ repo }: { repo: Repo }) {
       <Button
         variant="ghost"
         size="xs"
-        data-hall-entry
+        data-pm-entry
         className="h-7 w-full justify-start pl-6"
-        onClick={() => open({ ...target, view: 'resources', hall: true })}
+        onClick={() => open({ ...target, view: 'resources', pm: 'chat' })}
       >
         <MessagesSquare className="size-3.5" />
-        项目需求大厅
+        项目对话
+      </Button>
+      <Button
+        size="xs"
+        variant="ghost"
+        className="h-7 w-full justify-start pl-6"
+        onClick={() => open({ ...target, view: 'resources', pm: 'work' })}
+      >
+        <History className="size-3.5" />
+        工作记录
       </Button>
       <div className="flex items-center gap-0.5">
         <Button
@@ -117,6 +131,15 @@ export function ProjectTeamRows({ repo }: { repo: Repo }) {
       </div>
       {!isFolded && (
         <div className="pl-2">
+          <Button
+            data-hall-entry
+            size="xs"
+            variant="ghost"
+            className="h-7 w-full justify-start pl-6"
+            onClick={() => open({ ...target, view: 'resources', hall: true })}
+          >
+            项目需求大厅
+          </Button>
           {rooms.map((room) => {
             const nested = room.teamWorkspace?.id !== id
             const running = room.team?.tasks?.some((task) => task.status === 'running')

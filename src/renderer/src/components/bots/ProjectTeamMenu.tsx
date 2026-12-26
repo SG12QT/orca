@@ -22,6 +22,7 @@ import type { Worktree } from '../../../../shared/worktree/types'
 import { getRepoMainWorktreeId } from '../../../../shared/worktree/id'
 
 export type TeamTarget = {
+  pm?: 'chat' | 'work' | 'todo' | 'settings'
   hall?: boolean
   id: string
   path: string
@@ -31,6 +32,16 @@ export type TeamTarget = {
   view?: 'resources' | 'derive' | 'reuse'
 }
 
+export function openPm(t: TeamTarget = { id: '', path: '', hostId: 'local' }) {
+  navigateFromRail(() => {
+    const state = useAppStore.getState()
+    if (state.activeView === 'settings') {
+      state.closeSettingsPage()
+    }
+    window.dispatchEvent(new Event(CLOSE_WORKSPACE_BOARD_EVENT))
+    state.openProjectResources({ ...t, pm: t.pm ?? 'chat' })
+  })
+}
 const TeamDialog = lazy(() => import('./ProjectTeamDialog'))
 const Reuse = lazy(() => import('./ReuseProjectBot'))
 const Derive = lazy(() => import('./DeriveProjectBot'))
@@ -87,6 +98,9 @@ export function ProjectTeamMenuItem({
   }
   return (
     <>
+      <DropdownMenuItem onSelect={() => openPm({ id, path, hostId, repoId: repo?.id })}>
+        项目对话
+      </DropdownMenuItem>
       <DropdownMenuItem
         onSelect={() => open({ id, path, hostId, repoId: worktree ? undefined : repo?.id })}
       >

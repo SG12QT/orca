@@ -23,6 +23,7 @@ import type {
 } from './automations-page-location'
 
 export type ProjectResourceTarget = {
+  pm?: 'chat' | 'work' | 'todo' | 'settings'
   hall?: boolean
   sourceBotId?: string
   id: string
