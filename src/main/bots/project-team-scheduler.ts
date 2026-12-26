@@ -115,7 +115,13 @@ async function launch(
   }
   const dependencies = group.team?.tasks
     ?.filter((t) => task.dependsOn.includes(t.id))
-    .map((t) => ({ id: t.id, title: t.title, report: t.result?.slice(-1000) }))
+    .map((t) => ({
+      id: t.id,
+      title: t.title,
+      team: t.directive?.partner?.name,
+      role: t.directive?.partner?.role,
+      report: t.result?.slice(-1000)
+    }))
   if (dependencies?.length) {
     const op = turns[0].operationId
     const history = contexts.get(op) ?? '[]'

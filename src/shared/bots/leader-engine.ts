@@ -1,3 +1,7 @@
+import { runTasks } from './leader-prompt'
+export { runTasks, leadPrompt } from './leader-prompt'
+import type { Partner } from './leader-schema'
+import { taskRole } from './team-routing'
 import type { Office, Order } from './leader-schema'
 import type { TeamTask, ProjectTeam } from './project-team'
 
@@ -5,11 +9,6 @@ type Item = Office['events'][number]
 export type State = ProjectTeam & { office: Office; tasks: TeamTask[] }
 export const unfinished = (t: TeamTask) =>
   !t.superseded && !['done', 'cancelled'].includes(t.status)
-export function runTasks(team: ProjectTeam, run = team.office?.active) {
-  return (team.tasks ?? []).filter(
-    (t) => t.directive && run && t.workflowRunId === run && !t.superseded
-  )
-}
 export function record(s: State, kind: Item['kind'], who: string, text: string, task?: TeamTask) {
   const run = task?.workflowRunId ?? s.office.active
   if (!run) {
@@ -47,24 +46,12 @@ export function add(
   s.tasks.push(task)
   return task
 }
-function planner(s: State) {
-  return [
-    '你是团队负责人。用中文直接和用户沟通。此次仅规划，不执行。结合专长、当前项目和成员权限评估适配、风险和分工。尊重用户要求的审查节点。不要把计划当作授权。讨论或需要追问时 steps 为空。',
-    '仅返回一行 JSON，接着另起一行写 TEAM_DONE。reply 是对用户的自然语言回复，最多 500 字。steps 最多 10 项。member 为下方岗位编号，after 为前置步骤序号（从 1 开始），无依赖可并行。review 表示此产物需用户确认，topic 为讨论主题。无需增加最终汇总步骤。',
-    '{"reply":"…","steps":[{"title":"…","member":2,"after":[],"detail":"…","review":false,"topic":"…"}]}',
-    JSON.stringify({
-      team: s.office.name,
-      area: s.office.area,
-      positions: s.seats.map((a, i) => [
-        i + 1,
-        a.role,
-        a.access,
-        a.botId === s.office.leader ? 'Leader' : ''
-      ])
-    })
-  ].join('\n')
-}
-function message(s: State, a: Extract<Order, { op: 'say' }>, uuid: () => string) {
+function message(
+  s: State,
+  a: Extract<Order, { op: 'say' }>,
+  uuid: () => string,
+  partners: Partner[]
+) {
   const current = runTasks(s)
   if (
     current.some((t) => t.directive?.kind === 'brief' && unfinished(t) && t.status === 'running')
@@ -73,6 +60,9 @@ function message(s: State, a: Extract<Order, { op: 'say' }>, uuid: () => string)
   }
   const planned = current.some((t) => t.status === 'draft')
   const revising = planned || !s.office.active
+  if (!revising && partners.length) {
+    throw new Error('协作组只能在规划阶段调整')
+  }
   if (planned) {
     for (const t of current) {
       if (t.status === 'draft') {
@@ -110,33 +100,14 @@ function message(s: State, a: Extract<Order, { op: 'say' }>, uuid: () => string)
       kind: revising ? 'brief' : 'note',
       version: 1,
       topic: '负责人对话',
-      ownerText: a.text
+      ownerText: a.text,
+      ...(partners.length ? { partners } : {})
     }
   })
   record(s, 'owner', '我', a.text, task)
-}
-export function leadPrompt(team: ProjectTeam, task: TeamTask) {
-  if (!task.directive || !team.office) {
-    return ''
+  for (const p of partners) {
+    record(s, 'route', '负责人', `拟邀请 ${p.name} · ${p.role}，等待计划确认`, task)
   }
-  const state = team as State
-  const { kind, ownerText } = task.directive
-  const updates = runTasks(team, task.workflowRunId)
-    .filter((t) => t.directive?.kind === 'note' && t.status === 'done')
-    .map((t) => t.directive?.ownerText)
-  return [
-    kind === 'brief' ? planner(state) : '',
-    ownerText ? `用户消息：${ownerText}` : '',
-    kind === 'step' || kind === 'report'
-      ? `已确认需求：${JSON.stringify(runTasks(team, task.workflowRunId)[0]?.directive?.ownerText)}`
-      : '',
-    updates.length ? `补充说明（不得扩大已批准的范围）：${JSON.stringify(updates)}` : '',
-    kind === 'note'
-      ? `当前进度：${JSON.stringify(runTasks(team).map((t) => [t.title, t.status]))}`
-      : ''
-  ]
-    .filter(Boolean)
-    .join('\n')
 }
 function approve(s: State, a: Extract<Order, { op: 'review' }>, uuid: () => string) {
   const tasks = runTasks(s),
@@ -186,7 +157,12 @@ function approve(s: State, a: Extract<Order, { op: 'review' }>, uuid: () => stri
   }
   record(s, 'route', '负责人', `安排修订 V${a.version + 1}`, replacement)
 }
-export function commandTeam(team: ProjectTeam, a: Order, uuid: () => string): ProjectTeam {
+export function commandTeam(
+  team: ProjectTeam,
+  a: Order,
+  uuid: () => string,
+  partners: Partner[] = []
+): ProjectTeam {
   if (a.op === 'bind') {
     if (
       team.office?.active ||
@@ -228,7 +204,13 @@ export function commandTeam(team: ProjectTeam, a: Order, uuid: () => string): Pr
     ) {
       throw new Error('请先结束已有看板任务')
     }
-    message(s, a, uuid)
+    if (
+      (a.invite?.ids.length ?? 0) !== partners.length ||
+      partners.some((p, i) => a.invite?.ids[i] !== p.unitId)
+    ) {
+      throw new Error('邀请信息未验证')
+    }
+    message(s, a, uuid, partners)
     return s
   }
   if (!o.active) {
@@ -274,7 +256,7 @@ export function commandTeam(team: ProjectTeam, a: Order, uuid: () => string): Pr
     for (const t of drafts) {
       seat(s, t.botId)
       t.status = 'waiting'
-      record(s, 'route', '负责人', `分派给 ${seat(s, t.botId).role}`, t)
+      record(s, 'route', '负责人', `分派给 ${taskRole(t, seat(s, t.botId).role)}`, t)
     }
   } else {
     const pause = a.command === 'pause'

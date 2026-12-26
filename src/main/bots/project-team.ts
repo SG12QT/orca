@@ -1,3 +1,5 @@
+import { invitedStaff } from './organization-unit'
+import type { Partner } from '../../shared/bots/leader-schema'
 import { commandTeam } from '../../shared/bots/leader-engine'
 import { applyFlow, isFlowAction } from '../../shared/bots/team-workflow'
 import { randomUUID } from 'node:crypto'
@@ -8,11 +10,26 @@ import type { BotGroup } from '../../shared/bots/bot-group'
 import { checkConfig, type TeamAction } from '../../shared/bots/project-team'
 import type { BotGroupRuntime } from './bot-group-runtime'
 
-export function updateProjectTeam(
+export async function updateProjectTeam(
   groups: BotGroupRuntime,
   group: BotGroup,
   bots: Bot[],
   action: TeamAction
+) {
+  const req =
+    action.kind === 'leader' && action.input.op === 'say' ? action.input.invite : undefined
+  const partners = req ? await invitedStaff(group, bots, req) : []
+  if (req && (!groups.ownsDatabase() || groups.store.get(group.id).revision !== group.revision)) {
+    throw new Error('项目讨论已更新，请刷新')
+  }
+  return applyAction(groups, group, bots, action, partners)
+}
+function applyAction(
+  groups: BotGroupRuntime,
+  group: BotGroup,
+  bots: Bot[],
+  action: TeamAction,
+  partners: Partner[] = []
 ): BotGroup {
   if (!group.teamWorkspace) {
     throw new Error('仅项目聊天室支持团队配置')
@@ -23,7 +40,7 @@ export function updateProjectTeam(
     if (action.input.op === 'say') {
       groups.store.room(group.id, action.input.threadId)
     }
-    const result = commandTeam(team, action.input, randomUUID)
+    const result = commandTeam(team, action.input, randomUUID, partners)
     if (action.input.op === 'bind' && result.office) {
       const chosen = action.input.unit.id
       if (chosen && chosen !== team.office?.unitId) {

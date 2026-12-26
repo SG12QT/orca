@@ -1,3 +1,5 @@
+import type { BotGroup } from '../../shared/bots/bot-group'
+import { resolvePartners, type Request } from '../../shared/bots/team-routing'
 import { randomUUID } from 'node:crypto'
 import type { Bot } from '../../shared/bot-types'
 import { getRepoIdFromWorktreeId } from '../../shared/worktree/id'
@@ -87,16 +89,52 @@ export function scopedProfile(unit: Unit | undefined, bot: Staff, repo: string) 
 export async function inheritedUnit(
   team: ProjectTeam | undefined,
   bot: Staff | undefined,
-  repo: string
+  repo: string,
+  taskId?: number
 ) {
-  const id = team?.office?.unitId
+  const partner = team?.tasks?.find((t) => t.id === taskId && t.botId === bot?.id)?.directive
+    ?.partner
+  const id = partner?.unitId ?? team?.office?.unitId
   if (!id || !bot || !team?.seats.some((s) => s.botId === bot.id)) {
     return undefined
   }
   const { units } = await teamUnits({ action: 'units' })
-  return scopedProfile(
+  const profile = scopedProfile(
     units.find((u) => u.id === id),
     bot,
     repo
+  )
+  if (!partner) {
+    return profile
+  }
+  if (
+    !profile ||
+    partner.botId !== bot.id ||
+    partner.parentId !== bot.teamParentId ||
+    profile.role !== partner.role ||
+    profile.name !== partner.name
+  ) {
+    throw new Error('协作岗位已失效，请取消并重新规划')
+  }
+  // Guest advice uses the invited role and shared instructions, never another team's private notes.
+  return {
+    name: profile.name,
+    area: profile.area,
+    role: profile.role,
+    duty: profile.duty,
+    skills: profile.skills
+  }
+}
+
+export async function invitedStaff(group: BotGroup, bots: Bot[], req: Request) {
+  if (!group.team || !group.teamWorkspace) {
+    throw new Error('仅已关联团队的项目支持跨组协作')
+  }
+  return resolvePartners(
+    group.team,
+    await teamUnits({ action: 'units' }),
+    req,
+    bots,
+    getRepoIdFromWorktreeId(group.teamWorkspace.id)
   )
 }

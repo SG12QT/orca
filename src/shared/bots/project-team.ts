@@ -125,6 +125,10 @@ export function seatFor(team: TeamConfig | undefined, botId: string): TeamSeat {
 /** Knowledge review cannot inherit a developer's edit instructions or auto approval. */
 export function taskSeat(team: ProjectTeam | undefined, botId: string, taskId?: number): TeamSeat {
   const seat = seatFor(team, botId)
+  const partner = team?.tasks?.find((t) => t.id === taskId && t.botId === botId)?.directive?.partner
+  if (partner && seat.access !== 'discussion') {
+    return { ...seat, role: partner.role, access: 'review', approval: 'ask' }
+  }
   if (
     taskId &&
     seat.access === 'work' &&

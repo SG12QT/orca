@@ -133,6 +133,7 @@ export const BOT_GROUP_METHODS = [
         teamStudio: true,
         teamLeader: true,
         teamOrganization: true,
+        teamCollaboration: true,
         teamParallel: true,
         teamRemoteDiscussion: true,
         teamContext: true

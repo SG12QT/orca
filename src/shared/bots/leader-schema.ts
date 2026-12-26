@@ -73,11 +73,22 @@ export const Office = z.object({
   )
 })
 export type Office = z.infer<typeof Office>
+const partner = z.object({
+  unitId: z.string().uuid(),
+  name: short,
+  area: z.string().max(200),
+  botId: id,
+  role,
+  parentId: id
+})
+export type Partner = z.infer<typeof partner>
 export const directive = z.object({
   kind: z.enum(['brief', 'step', 'report', 'note']),
   topic: z.string().max(80),
   version: number,
-  ownerText: z.string().optional()
+  ownerText: z.string().optional(),
+  partners: z.array(partner).max(2).optional(),
+  partner: partner.optional()
 })
 export const order = z.discriminatedUnion('op', [
   z.object({
@@ -89,6 +100,12 @@ export const order = z.discriminatedUnion('op', [
   }),
   z.object({
     op: z.literal('say'),
+    invite: z
+      .object({
+        version: z.number().int().nonnegative(),
+        ids: z.array(z.string().uuid()).min(1).max(2)
+      })
+      .optional(),
     text: z.string().trim().min(1).max(2400),
     threadId: id.optional()
   }),

@@ -1,3 +1,5 @@
+import { taskRole } from './team-routing'
+import type { Partner } from './leader-schema'
 import { proposal } from './leader-schema'
 import type { TeamTask, ProjectTeam } from './project-team'
 import { sliceAtCodeUnitLimit as clip } from '../text/surrogate-safe-text-slice'
@@ -21,11 +23,32 @@ function propose(s: State, t: TeamTask, raw: string, uuid: () => string) {
     s.office.active = undefined
     return
   }
+  const partners = t.directive?.partners ?? []
+  const roster = [
+    ...s.seats.map((x) => ({ botId: x.botId, partner: undefined as Partner | undefined })),
+    ...partners.map((partner) => ({ botId: partner.botId, partner }))
+  ]
+  const primary = plan.steps.flatMap((step, i) => (step.member <= s.seats.length ? [i + 1] : []))
+  // A planner may only know the original roster. Never silently discard a requested review.
+  partners.forEach((p, i) => {
+    const member = s.seats.length + i + 1
+    if (!plan.steps.some((v) => v.member === member)) {
+      plan.steps.push({
+        member,
+        title: `协作复核 · ${p.name}`,
+        topic: '跨组协作',
+        detail: '从本组专业方向审阅主组产物，给出证据、风险及建议，仅向主负责人回传。',
+        after: primary,
+        review: false
+      })
+    }
+  })
   if (
     s.tasks.length + plan.steps.length + 1 > 64 ||
     plan.steps.some(
       (p, i) =>
-        !s.seats[p.member - 1] ||
+        !roster[p.member - 1] ||
+        s.seats[p.member - 1]?.access === 'discussion' ||
         p.after.some((n) => n > i) ||
         new Set(p.after).size !== p.after.length
     )
@@ -36,17 +59,22 @@ function propose(s: State, t: TeamTask, raw: string, uuid: () => string) {
   }
   const ids: number[] = []
   for (const p of plan.steps) {
+    const { botId, partner } = roster[p.member - 1]
+    seat(s, botId)
     const item = add(s, uuid, {
       title: p.title,
       detail: p.detail,
       threadId: t.threadId,
-      botId: s.seats[p.member - 1].botId,
+      botId,
       status: 'draft',
       dependsOn: p.after.map((n) => ids[n - 1]),
       checkpoint: s.office.policy === 'all' || (s.office.policy === 'select' && p.review),
-      directive: { kind: 'step', version: 1, topic: p.topic }
+      directive: { kind: 'step', version: 1, topic: p.topic, partner }
     })
     ids.push(item.id)
+    if (partner) {
+      record(s, 'route', '负责人', `协作计划 · ${partner.name} · ${partner.role}`, item)
+    }
   }
   add(s, uuid, {
     botId: s.office.leader,
@@ -76,7 +104,7 @@ export function transitionTeam(
   }
   const state = s as State
   const task = s.tasks.find((k) => k.id === t.id)!
-  const who = seat(state, t.botId).role
+  const who = taskRole(t, seat(state, t.botId).role)
   if (t.status === 'running') {
     record(state, 'route', who, '开始工作', task)
     return s
@@ -103,7 +131,9 @@ export function transitionTeam(
         : needs
           ? '产物等待审查'
           : success
-            ? '完成，已提交产物'
+            ? task.directive?.partner
+              ? '协作意见已回传主负责人'
+              : '完成，已提交产物'
             : '执行中断，请检查后处理',
       task
     )

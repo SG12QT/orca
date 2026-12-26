@@ -81,7 +81,8 @@ export async function projectTurnContext(
   store: BotGroupStore,
   group: BotGroup,
   botId: string,
-  bot?: Bot
+  bot?: Bot,
+  taskId?: number
 ): Promise<string> {
   const workspace = group.teamWorkspace
   if (!workspace) {
@@ -101,7 +102,12 @@ export async function projectTurnContext(
       bot?.id === botId && (!bot.teamRepoId || bot.teamRepoId === repo)
         ? await activeCapabilities(botsRootFolder(), botId)
         : undefined,
-    organizationProfile: await inheritedUnit(group.team, bot?.id === botId ? bot : undefined, repo),
+    organizationProfile: await inheritedUnit(
+      group.team,
+      bot?.id === botId ? bot : undefined,
+      repo,
+      taskId
+    ),
     projectMemory: shared.memory,
     projectReferences: shared.resources,
     memberMemory: personal.memory,

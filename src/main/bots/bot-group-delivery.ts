@@ -201,7 +201,8 @@ export async function deliverTurn(
             groups.store,
             room,
             turn.botId,
-            teamBots?.find((b) => b.id === turn.botId)
+            teamBots?.find((b) => b.id === turn.botId),
+            message.teamTaskId
           ),
           seat: taskSeat(room.team, turn.botId, message.teamTaskId),
           teamNames: teamBots?.map((b) => b.name),
