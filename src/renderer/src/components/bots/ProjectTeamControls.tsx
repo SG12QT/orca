@@ -109,6 +109,7 @@ export function ProjectTeamControls({ group, onChange, threadId, page, navigate 
     }
     return (
       <HallDesk
+        group={group}
         team={group.team}
         raw={() => navigate('chat')}
         send={(input) => void save({ kind: 'hall', input })}

@@ -65,7 +65,8 @@ export function HallFlow({ tasks, hall }: { tasks: TeamTask[]; hall: Hall }) {
                   t.status === 'running' ? 'animate-pulse font-semibold' : 'text-muted-foreground'
                 }
               >
-                {t.superseded ? '已替换' : status[t.status]} · 第 {t.round ?? 1} 轮
+                {t.hallStep?.omitted ? '本轮跳过' : t.superseded ? '已替换' : status[t.status]} · 第{' '}
+                {t.round ?? 1} 轮
               </p>
             </summary>
             <p className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-words">
@@ -76,4 +77,15 @@ export function HallFlow({ tasks, hall }: { tasks: TeamTask[]; hall: Hall }) {
       </div>
     </div>
   )
+}
+
+export const phases = {
+  bidding: '独立评估',
+  meeting: '负责人会议',
+  planning: '协商分工',
+  approval: '等待确认',
+  working: '联合执行',
+  delivered: '等待验收',
+  closed: '已验收',
+  cancelled: '已取消'
 }

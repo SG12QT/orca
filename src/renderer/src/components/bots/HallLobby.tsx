@@ -119,7 +119,15 @@ export default function HallLobby({ target }: { target: TeamTarget }) {
   const sample = '研究 PyPTO 算子实现，并安排 AscendC 适配和兼容性验证'
   if (demo) {
     return (
-      <HallDesk team={demo} close={() => set(undefined)} send={(c) => set(commandHall(demo, c))} />
+      <HallDesk
+        team={demo}
+        close={() => set(undefined)}
+        send={(c) => {
+          if (c.op !== 'recover') {
+            set(commandHall(demo, c))
+          }
+        }}
+      />
     )
   }
   return (
