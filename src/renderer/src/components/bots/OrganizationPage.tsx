@@ -1,3 +1,4 @@
+import { InstallLeads } from './InstallLeads'
 import { supportsUnit } from '../../../../shared/bots/team-routing'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -116,6 +117,7 @@ export default function OrganizationPage({ target }: { target: readonly [string,
       </div>
       {h?.error && <p role="alert">{h.error}</p>}
       {!h && <p>主机未连接，请检查主机状态或切换主机。</p>}
+      {h?.library && <InstallLeads key={h.hostId} h={h} />}
       {h && !h.library && !h.error && <p>读取团队中…</p>}
       {error && (
         <p role="alert" className="text-destructive">

@@ -1,10 +1,12 @@
+import { useTeamSeatOptions, initialConfig, type Props } from './team-seat-options'
+import { HallDesk } from './HallDesk'
 import { LeaderDesk } from './LeaderDesk'
 import TeamMap from './TeamMap'
 import WorkflowStudio from './WorkflowStudio'
 import UsageAudit from './UsageAudit'
 import { useTranslate } from '@/i18n/use-translate'
 import { useState } from 'react'
-import { TeamPageNav, type TeamPage } from './TeamPageNav'
+import { TeamPageNav } from './TeamPageNav'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
@@ -32,26 +34,9 @@ import { ProjectContextDialog } from './ProjectContextDialog'
 import { ProjectTaskBoard } from './ProjectTaskBoard'
 import { BotAvatar } from './BotAvatar'
 
-type Props = {
-  page: TeamPage
-  navigate: (page: TeamPage) => void
-  group: BotGroup
-  threadId?: string
-  onChange: (next: BotGroup) => void
-}
 export function ProjectTeamControls({ group, onChange, threadId, page, navigate }: Props) {
   const t = useTranslate()
-  const approvals = {
-    ask: t('projectTeam.ask', 'Ask for approval'),
-    'accept-edits': t('projectTeam.acceptEdits', 'Accept edits automatically'),
-    auto: t('projectTeam.auto', 'Approve automatically')
-  }
-  const accessLabels = {
-    discussion: t('projectTeam.discuss', 'Discuss only'),
-    review: t('projectTeam.review', 'Analyze and review'),
-    work: t('projectTeam.work', 'Execute tasks')
-  }
-
+  const { approvals, accessLabels } = useTeamSeatOptions()
   const bots = useBotGroupMembers(group).filter((b) => b.hostId === group.hostId)
   const [advanced, setAdvanced] = useState(false)
   const [draft, setDraft] = useState<TeamConfig>()
@@ -109,17 +94,29 @@ export function ProjectTeamControls({ group, onChange, threadId, page, navigate 
     void callBotRpc<{ teamParallel?: boolean }>(group, 'bots.groups.list', {})
       .then((r) => setAdvanced(!!r.teamParallel))
       .catch(() => setAdvanced(false))
-    setDraft({
-      parallelism: group.team?.parallelism,
-      curatorBotId: group.team?.curatorBotId,
-      autoReview: group.team?.autoReview,
-      mode: group.team?.mode ?? 'discussion',
-      seats: group.members.map((m) => seatFor(group.team, m.botId))
-    })
+    setDraft(initialConfig(group))
   }
   const [selectedRun, chooseRun] = useState<string>()
   const shared = { group, bots, save, saving, error, threadId, configure }
   const [visited, visit] = useState(false)
+  if (group.team?.hall) {
+    if (page === 'chat') {
+      return (
+        <Button size="sm" variant="outline" onClick={() => navigate('leader')}>
+          返回联合计划
+        </Button>
+      )
+    }
+    return (
+      <HallDesk
+        team={group.team}
+        raw={() => navigate('chat')}
+        send={(input) => void save({ kind: 'hall', input })}
+        saving={saving}
+        error={error}
+      />
+    )
+  }
 
   return (
     <>

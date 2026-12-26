@@ -22,6 +22,7 @@ import type { Worktree } from '../../../../shared/worktree/types'
 import { getRepoMainWorktreeId } from '../../../../shared/worktree/id'
 
 export type TeamTarget = {
+  hall?: boolean
   id: string
   path: string
   hostId: ExecutionHostId
@@ -91,6 +92,11 @@ export function ProjectTeamMenuItem({
       >
         <Users className="size-3.5" />
         {t('projectTeam.menu', 'Agent Team discussion…')}
+      </DropdownMenuItem>
+      <DropdownMenuItem
+        onSelect={() => open({ id, path, hostId, repoId: repo?.id, view: 'resources', hall: true })}
+      >
+        项目需求大厅
       </DropdownMenuItem>
       <DropdownMenuItem
         onSelect={() => open({ id, path, hostId, repoId: repo?.id, view: 'resources' })}

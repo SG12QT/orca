@@ -59,6 +59,16 @@ export function ProjectTeamRows({ repo }: { repo: Repo }) {
       className="ml-5 mr-1 border-l border-border/60 pb-1 pl-1 text-xs"
       data-project-team={repo.id}
     >
+      <Button
+        variant="ghost"
+        size="xs"
+        data-hall-entry
+        className="h-7 w-full justify-start pl-6"
+        onClick={() => open({ ...target, view: 'resources', hall: true })}
+      >
+        <MessagesSquare className="size-3.5" />
+        项目需求大厅
+      </Button>
       <div className="flex items-center gap-0.5">
         <Button
           variant="ghost"

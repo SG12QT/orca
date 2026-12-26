@@ -125,10 +125,14 @@ function ResourcePageHost({ active }: { active: boolean }) {
   )
 }
 
+const HallLobby = lazy(() => import('../components/bots/HallLobby'))
 const ProjectResources = lazy(() => import('../components/bots/ProjectResources'))
 
 function ProjectResourcesRoute() {
   const target = useAppStoreKey('projectResourceTarget')
+  if (target?.hall) {
+    return <HallLobby key={target.hostId + target.id} target={target} />
+  }
   return target ? (
     <ProjectResources
       key={JSON.stringify([target.hostId, target.id, target.sourceBotId])}
