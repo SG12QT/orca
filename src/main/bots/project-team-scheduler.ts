@@ -1,3 +1,6 @@
+import { transitionHall } from '../../shared/bots/hall-engine'
+import { hallPrompt } from '../../shared/bots/hall-prompt'
+import { operationUsage } from '../usage/model-usage-ledger'
 import { transitionTeam } from '../../shared/bots/leader-transition'
 import { leadPrompt } from '../../shared/bots/leader-engine'
 import { collect } from './project-review-inbox'
@@ -28,9 +31,11 @@ function persist(groups: BotGroupRuntime, group: BotGroup, task: TeamTask, raw?:
   const next = {
     ...group,
     revision: group.revision + 1,
-    team: task.directive
-      ? transitionTeam(group.team, task, raw, randomUUID)
-      : { ...group.team, tasks: group.team.tasks?.map((t) => (t.id === task.id ? task : t)) }
+    team: task.hallStep
+      ? transitionHall(group.team, task, raw)
+      : task.directive
+        ? transitionTeam(group.team, task, raw, randomUUID)
+        : { ...group.team, tasks: group.team.tasks?.map((t) => (t.id === task.id ? task : t)) }
   }
   groups.store.put(next)
   return next
@@ -51,6 +56,15 @@ function settle(groups: BotGroupRuntime, group: BotGroup, task: TeamTask) {
   const status = verdict === 'done' && task.checkpoint ? 'verify' : verdict
   if (status === 'running') {
     return group
+  }
+  if (task.hallStep) {
+    let tokens: number | undefined
+    try {
+      tokens = operationUsage(turn.sessionId, turn.operationId)?.tokens
+    } catch {
+      tokens = undefined
+    }
+    task = { ...task, hallStep: { ...task.hallStep, tokens } }
   }
   const updated = persist(
     groups,
@@ -110,7 +124,7 @@ async function launch(
   if (!groups.ownsDatabase() || turns.length !== 1) {
     throw new Error('无法预留任务会话')
   }
-  if (task.directive) {
+  if (task.directive || task.hallStep) {
     contexts.set(turns[0].operationId, '[]')
   }
   const dependencies = group.team?.tasks
@@ -118,7 +132,9 @@ async function launch(
     .map((t) => ({
       id: t.id,
       title: t.title,
-      team: t.directive?.partner?.name,
+      team:
+        group.team?.hall?.teams.find((x) => x.id === t.hallStep?.unitId)?.name ??
+        t.directive?.partner?.name,
       role: t.directive?.partner?.role,
       report: t.result?.slice(-1000)
     }))
@@ -147,6 +163,7 @@ async function launch(
         text: [
           `#${task.id} · ${task.title}`,
           task.detail,
+          task.hallStep && group.team ? hallPrompt(group.team, task) : undefined,
           task.directive && group.team ? leadPrompt(group.team, task) : undefined,
           task.feedback ? `返工要求（原步骤 #${task.replaces}）\n${task.feedback}` : undefined
         ]

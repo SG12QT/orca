@@ -1,3 +1,4 @@
+import { Hall, hallStep, hallCommand } from './hall-schema'
 import { Office, directive, order } from './leader-schema'
 import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
@@ -42,6 +43,7 @@ const flowBody = () => ({
 })
 export const TeamTask = lazyZodSchema(() =>
   TaskDraft.extend({
+    hallStep: hallStep.optional(),
     directive: directive.optional(),
     workflowName: z.string().optional(),
     workflowVersion: taskNumber.optional(),
@@ -65,6 +67,7 @@ export const TeamTask = lazyZodSchema(() =>
 export type TeamTask = z.infer<typeof TeamTask>
 export const ProjectTeam = lazyZodSchema(() =>
   TeamConfig.extend({
+    hall: Hall.optional(),
     office: Office.optional(),
     workflows: z
       .array(z.object({ ...flowRef(), ...flowBody() }))
@@ -76,6 +79,7 @@ export const ProjectTeam = lazyZodSchema(() =>
 export type ProjectTeam = z.infer<typeof ProjectTeam>
 export const TeamAction = lazyZodSchema(() =>
   z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('hall'), input: hallCommand }),
     z.object({ kind: z.literal('leader'), input: order }),
     z.object({
       kind: z.literal('saveFlow'),
@@ -125,6 +129,27 @@ export function seatFor(team: TeamConfig | undefined, botId: string): TeamSeat {
 /** Knowledge review cannot inherit a developer's edit instructions or auto approval. */
 export function taskSeat(team: ProjectTeam | undefined, botId: string, taskId?: number): TeamSeat {
   const seat = seatFor(team, botId)
+  if (team?.hall) {
+    const task = team.tasks?.find((t) => t.id === taskId && t.botId === botId && !t.superseded)
+    const step = task?.hallStep
+    const pos = team.hall.teams
+      .find((u) => u.id === step?.unitId)
+      ?.staff.find((p) => p.botId === botId)
+    return {
+      ...seat,
+      role: pos?.role ?? seat.role,
+      approval: 'ask',
+      access:
+        step?.kind === 'job' &&
+        step.write &&
+        pos?.executor &&
+        team.hall.authorized &&
+        team.hall.phase === 'working' &&
+        task?.status === 'running'
+          ? 'work'
+          : 'review'
+    }
+  }
   const partner = team?.tasks?.find((t) => t.id === taskId && t.botId === botId)?.directive?.partner
   if (partner && seat.access !== 'discussion') {
     return { ...seat, role: partner.role, access: 'review', approval: 'ask' }

@@ -94,7 +94,8 @@ export async function inheritedUnit(
 ) {
   const partner = team?.tasks?.find((t) => t.id === taskId && t.botId === bot?.id)?.directive
     ?.partner
-  const id = partner?.unitId ?? team?.office?.unitId
+  const step = team?.tasks?.find((t) => t.id === taskId && t.botId === bot?.id)?.hallStep
+  const id = step?.unitId ?? partner?.unitId ?? team?.office?.unitId
   if (!id || !bot || !team?.seats.some((s) => s.botId === bot.id)) {
     return undefined
   }
@@ -104,6 +105,22 @@ export async function inheritedUnit(
     bot,
     repo
   )
+  if (step) {
+    const live = units.find((u) => u.id === id)
+    const role = live?.positions.find((p) => p.botId === bot.teamParentId)
+    if (
+      !profile ||
+      !role ||
+      (step.kind === 'job'
+        ? live?.leader === bot.teamParentId || (step.write && !role.executor)
+        : live?.leader !== bot.teamParentId)
+    ) {
+      throw new Error('团队岗位已变化，暂停派发')
+    }
+    if ((team.hall?.teams.filter((u) => u.staff.some((p) => p.botId === bot.id)).length ?? 0) > 1) {
+      return { ...profile, teamMemory: undefined, memberMemory: undefined }
+    }
+  }
   if (!partner) {
     return profile
   }

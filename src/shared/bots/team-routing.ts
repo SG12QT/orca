@@ -227,6 +227,9 @@ export function taskRole(t: TeamTask, role: string) {
 }
 export function supportsUnit(t: TeamTask, unitId?: string) {
   return (
-    !!unitId && t.directive?.partner?.unitId === unitId && !t.superseded && t.status !== 'cancelled'
+    !!unitId &&
+    (t.hallStep?.unitId ?? t.directive?.partner?.unitId) === unitId &&
+    !t.superseded &&
+    t.status !== 'cancelled'
   )
 }

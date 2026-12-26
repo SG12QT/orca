@@ -1,3 +1,4 @@
+import { request } from './hall-schema'
 import * as z from 'zod'
 import { TeamContextTarget, TeamContextUpdate } from './project-team-context'
 import { TeamAction } from './project-team'
@@ -21,6 +22,7 @@ export const BotGroupCreate = lazyZodSchema(() =>
     botIds: z.array(z.string().min(1)).min(1).max(32),
     remoteBots: RemoteBots.optional(),
     teamWorkspaceId: z.string().min(1).max(32768).optional(),
+    hallRequest: request.optional(),
     unitRef: z
       .object({
         id: z.string().uuid(),

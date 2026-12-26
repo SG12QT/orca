@@ -25,9 +25,7 @@ export function assertBotGroupOwner(context: Pick<RpcContext, 'caller'>): void {
   if (context.caller?.kind === 'desktop' || context.caller?.kind === 'paired-device') {
     return
   }
-  throw new Error(
-    'Use the group chat as its human owner. Bots use the explicit question or handoff action.'
-  )
+  throw new Error('Use group chat as its owner. Bots use questions or handoffs.')
 }
 
 /** Bots on other computers join or leave only from this computer's own window. */
@@ -134,6 +132,7 @@ export const BOT_GROUP_METHODS = [
         teamLeader: true,
         teamOrganization: true,
         teamCollaboration: true,
+        teamCouncil: true,
         teamParallel: true,
         teamRemoteDiscussion: true,
         teamContext: true

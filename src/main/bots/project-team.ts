@@ -1,3 +1,4 @@
+import { commandHall } from '../../shared/bots/hall-engine'
 import { invitedStaff } from './organization-unit'
 import type { Partner } from '../../shared/bots/leader-schema'
 import { commandTeam } from '../../shared/bots/leader-engine'
@@ -35,6 +36,34 @@ function applyAction(
     throw new Error('仅项目聊天室支持团队配置')
   }
   const team = group.team ?? { mode: 'discussion', seats: [] }
+  if (action.kind === 'hall' || team.hall) {
+    if (action.kind !== 'hall' || !team.hall) {
+      throw new Error('请从联合会议操作')
+    }
+    const result = commandHall(team, action.input)
+    if (
+      result.hall.authorized &&
+      result.hall.phase === 'working' &&
+      ['start', 'redo', 'resume', 'retry'].includes(action.input.op) &&
+      groups.store
+        .list({ strict: true })
+        .some(
+          (g) =>
+            g.id !== group.id &&
+            g.teamWorkspace?.id === group.teamWorkspace?.id &&
+            g.team?.hall?.authorized &&
+            (g.team.hall.phase === 'working' || g.team.tasks?.some((x) => x.status === 'running'))
+        )
+    ) {
+      throw new Error('当前工作区已有联合计划在执行写操作')
+    }
+    checkConfig(result, bots)
+    const next = { ...group, revision: group.revision + 1, team: result }
+    groups.store.put(next)
+    groups.changed(group.id)
+    scheduleTeam(groups, group.id)
+    return next
+  }
   const tasks = team.tasks ?? []
   if (action.kind === 'leader') {
     if (action.input.op === 'say') {

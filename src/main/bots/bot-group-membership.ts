@@ -1,5 +1,7 @@
+import { requireGroupBots } from './group-roster'
+export { requireGroupBots } from './group-roster'
+import { beginHall } from './project-hall'
 import { bindUnit } from './organization-unit'
-import { canJoinTeam } from '../../shared/bots/team-scope'
 import { startMembers, closeSessions, withFormerSessions } from './bot-group-seat-sessions'
 import { BotFailureError } from '../../shared/bots/bot-failure-copy'
 import { randomUUID } from 'node:crypto'
@@ -15,7 +17,6 @@ import { frozenBotGroupTurnItems } from './bot-group-frozen-turn-items'
 import { botChatReads } from './bot-chat-reads'
 import type { BotGroupTurnStretch } from '../../shared/bots/bot-group-turn-takeovers'
 import { groupTakesOver } from './bot-group-follow-up-delivery'
-import type { Bot } from '../../shared/bot-types'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
 import { scheduleTeam } from './project-team-scheduler'
 import { updateProjectTeam } from './project-team'
@@ -24,31 +25,6 @@ import * as remote from './bot-group-remote'
 import { publishMembershipRevocation } from './bot-group-membership-revocation'
 import { resolveTeamWorkspace } from './bot-group-workspace'
 import { removeBotGroupHome } from './bot-home-workspace'
-
-/** The bots behind these ids, refusing duplicates and bots this host cannot run in a room. */
-export function requireGroupBots(
-  groups: BotGroupRuntime,
-  ids: readonly string[],
-  workspaceId?: string
-): Bot[] {
-  groups.runtime.bots.assertEnabled()
-  if (new Set(ids).size !== ids.length) {
-    throw new BotFailureError('groupBotTwice')
-  }
-  return ids.map((id) => {
-    const bot = groups.runtime.bots.list().find((bot) => bot.id === id)
-    if (!bot) {
-      throw new BotFailureError('groupBotGone')
-    }
-    if (!canJoinTeam(bot, workspaceId)) {
-      throw new Error('此 Bot 仅可加入所属项目的聊天室')
-    }
-    if (bot.hostId !== 'local') {
-      throw new BotFailureError('groupLocalOnly')
-    }
-    return bot
-  })
-}
 
 export async function createBotGroup(
   groups: BotGroupRuntime,
@@ -63,7 +39,12 @@ export async function createBotGroup(
     : undefined
   const remoteMembers = await remote.resolveNewGroupRemoteMembers(groups, bots, input)
   const id = randomUUID()
-  const team = await bindUnit(input.unitRef, bots, input.teamWorkspaceId)
+  if (input.hallRequest && (input.unitRef || input.remoteBots?.length)) {
+    throw new Error('联合需求使用同一项目主机的组织名录')
+  }
+  const team = input.hallRequest
+    ? await beginHall(groups, input.hallRequest, bots, input.teamWorkspaceId)
+    : await bindUnit(input.unitRef, bots, input.teamWorkspaceId)
   const members = await startMembers(groups, bots, teamWorkspace)
   let home: Awaited<ReturnType<typeof groups.runtime.bots.createGroupHome>> | null = null
   try {
@@ -81,6 +62,9 @@ export async function createBotGroup(
       createdAt: Date.now()
     }
     groups.store.put(group)
+    if (team?.hall) {
+      scheduleTeam(groups, id)
+    }
     groups.trackHomeFolderId?.(group.folderWorkspaceId)
     groups.changed()
     return group
@@ -114,7 +98,8 @@ export async function updateBotGroup(
     if (
       previous.teamWorkspace &&
       (input.botIds || input.remoteBots) &&
-      (previous.team?.office?.active ||
+      (previous.team?.hall ||
+        previous.team?.office?.active ||
         previous.team?.tasks?.some((t) => t.status === 'running' || t.status === 'waiting'))
     ) {
       throw new Error('请先结束队列中的任务再调整成员')
