@@ -13,7 +13,10 @@ export function readyTask(tasks: readonly TeamTask[], parallelism = 1) {
       !t.paused &&
       !t.superseded &&
       !running.some(
-        (other) => other.botId === t.botId || (t.hallStep?.write && other.hallStep?.write)
+        (other) =>
+          other.botId === t.botId ||
+          (t.pmWrite && other.pmWrite) ||
+          (t.hallStep?.write && other.hallStep?.write)
       ) &&
       t.dependsOn.every((id) => tasks.some((p) => p.id === id && p.status === 'done'))
   )
@@ -40,7 +43,7 @@ export function taskVerdict(
 
 export function changeTasks(
   team: ProjectTeam,
-  action: Exclude<TeamAction, { kind: 'configure' | 'leader' | 'hall' } | FlowAction>
+  action: Exclude<TeamAction, { kind: 'configure' | 'leader' | 'hall' | 'pm' } | FlowAction>
 ): TeamTask[] {
   const tasks = team.tasks ?? []
   if (action.kind === 'clear') {

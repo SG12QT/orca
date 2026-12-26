@@ -16,6 +16,7 @@ export const teamFeatures = {
   teamCouncil: true,
   teamParallel: true,
   teamRemoteDiscussion: true,
+  teamPM: true,
   teamRecovery: true,
   teamContext: true
 } as const

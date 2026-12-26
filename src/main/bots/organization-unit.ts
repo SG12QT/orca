@@ -92,6 +92,39 @@ export async function inheritedUnit(
   repo: string,
   taskId?: number
 ) {
+  if (team?.pm && bot) {
+    const job = team.tasks?.find((t) => t.id === taskId && t.botId === bot.id)
+    const area = job && team.pm.plan.steps[job.pmIndex!]?.area
+    const key =
+      area &&
+      {
+        故障诊断: '定位',
+        独立审查: '审查',
+        测试验证: '测试',
+        性能优化: '性能',
+        知识沉淀: '知识',
+        'AI 工程': 'AI',
+        PyPTO: 'PyPTO',
+        AscendC: 'AscendC'
+      }[area]
+    if (!key) {
+      return undefined
+    }
+    const { units } = await teamUnits({ action: 'units' })
+    const u = units.find(
+      (x) => x.name.includes(key) && x.positions.some((y) => y.botId === bot.teamParentId)
+    )
+    const profile = scopedProfile(u, bot, repo)
+    return (
+      profile && {
+        name: profile.name,
+        area: profile.area,
+        role: profile.role,
+        duty: profile.duty,
+        skills: profile.skills
+      }
+    )
+  }
   const partner = team?.tasks?.find((t) => t.id === taskId && t.botId === bot?.id)?.directive
     ?.partner
   const step = team?.tasks?.find((t) => t.id === taskId && t.botId === bot?.id)?.hallStep

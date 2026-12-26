@@ -60,7 +60,7 @@ export async function sendBotGroupMessage(
       return existing
     }
     const group = groups.store.room(input.groupId, input.threadId)
-    if (group.team?.hall) {
+    if (group.team?.pm || group.team?.hall) {
       throw new Error('请从联合会议发起请求，避免群发')
     }
     if (group.revision !== input.revision) {

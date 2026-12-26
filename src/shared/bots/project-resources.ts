@@ -1,3 +1,4 @@
+import { pmRequest, pmPlan } from './pm-schema'
 import { unitRequest } from './leader-schema'
 import * as z from 'zod'
 import { hubCommand } from './role-package'
@@ -43,6 +44,8 @@ export const LibraryCatalog = z.object({
 })
 export const ProjectResources = lazyZodSchema(() =>
   z.discriminatedUnion('action', [
+    pmRequest,
+    pmPlan,
     unitRequest,
     z
       .object({

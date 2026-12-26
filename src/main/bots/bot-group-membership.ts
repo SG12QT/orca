@@ -1,3 +1,4 @@
+import { beginPm, checkDispatch } from './pm-notebook'
 import { requireGroupBots } from './group-roster'
 export { requireGroupBots } from './group-roster'
 import { beginHall } from './project-hall'
@@ -31,7 +32,14 @@ export async function createBotGroup(
   input: z.infer<typeof BotGroupCreate>
 ): Promise<BotGroup> {
   const bots = requireGroupBots(groups, input.botIds, input.teamWorkspaceId)
-  if (input.teamWorkspaceId && bots.length + (input.remoteBots?.length ?? 0) < 2) {
+  if (input.pmRequest && (input.hallRequest || input.unitRef || input.remoteBots?.length)) {
+    throw new Error('PM 仅使用项目主机成员')
+  }
+  if (
+    !input.pmRequest &&
+    input.teamWorkspaceId &&
+    bots.length + (input.remoteBots?.length ?? 0) < 2
+  ) {
     throw new Error('Select at least two bots, including one on the workspace host.')
   }
   const teamWorkspace = input.teamWorkspaceId
@@ -42,9 +50,11 @@ export async function createBotGroup(
   if (input.hallRequest && (input.unitRef || input.remoteBots?.length)) {
     throw new Error('联合需求使用同一项目主机的组织名录')
   }
-  const team = input.hallRequest
-    ? await beginHall(groups, input.hallRequest, bots, input.teamWorkspaceId)
-    : await bindUnit(input.unitRef, bots, input.teamWorkspaceId)
+  const team = input.pmRequest
+    ? await beginPm(groups, bots, input.teamWorkspaceId, input.pmRequest)
+    : input.hallRequest
+      ? await beginHall(groups, input.hallRequest, bots, input.teamWorkspaceId)
+      : await bindUnit(input.unitRef, bots, input.teamWorkspaceId)
   const members = await startMembers(groups, bots, teamWorkspace)
   let home: Awaited<ReturnType<typeof groups.runtime.bots.createGroupHome>> | null = null
   try {
@@ -61,8 +71,11 @@ export async function createBotGroup(
       replyMode: teamWorkspace ? { kind: 'all' } : { kind: 'bot', botId: bots[0].id },
       createdAt: Date.now()
     }
+    if (team?.pm && teamWorkspace) {
+      checkDispatch(groups, teamWorkspace.id, team.pm.plan.id, team.pm.writes)
+    }
     groups.store.put(group)
-    if (team?.hall) {
+    if (team?.hall || team?.pm) {
       scheduleTeam(groups, id)
     }
     groups.trackHomeFolderId?.(group.folderWorkspaceId)
@@ -98,7 +111,8 @@ export async function updateBotGroup(
     if (
       previous.teamWorkspace &&
       (input.botIds || input.remoteBots) &&
-      (previous.team?.hall ||
+      (previous.team?.pm ||
+        previous.team?.hall ||
         previous.team?.office?.active ||
         previous.team?.tasks?.some((t) => t.status === 'running' || t.status === 'waiting'))
     ) {
@@ -107,7 +121,7 @@ export async function updateBotGroup(
     const botIds = input.botIds ?? previous.members.map(({ botId }) => botId)
     const bots = requireGroupBots(groups, botIds, previous.teamWorkspace?.id)
     const remoteMembers = remote.resolveRemoteMembers(groups, bots, input, previous, computers)
-    if (previous.teamWorkspace && bots.length + remoteMembers.length < 2) {
+    if (!previous.team?.pm && previous.teamWorkspace && bots.length + remoteMembers.length < 2) {
       throw new Error('项目团队至少保留两人')
     }
     const joiningBots = bots.filter(

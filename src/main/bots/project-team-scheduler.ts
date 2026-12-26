@@ -1,3 +1,4 @@
+import { transitionPm, pmPrompt } from '../../shared/bots/pm-engine'
 import { transitionHall } from '../../shared/bots/hall-engine'
 import { hallPrompt } from '../../shared/bots/hall-prompt'
 import { operationUsage } from '../usage/model-usage-ledger'
@@ -31,11 +32,13 @@ function persist(groups: BotGroupRuntime, group: BotGroup, task: TeamTask, raw?:
   const next = {
     ...group,
     revision: group.revision + 1,
-    team: task.hallStep
-      ? transitionHall(group.team, task, raw)
-      : task.directive
-        ? transitionTeam(group.team, task, raw, randomUUID)
-        : { ...group.team, tasks: group.team.tasks?.map((t) => (t.id === task.id ? task : t)) }
+    team: group.team.pm
+      ? transitionPm(group.team, task)
+      : task.hallStep
+        ? transitionHall(group.team, task, raw)
+        : task.directive
+          ? transitionTeam(group.team, task, raw, randomUUID)
+          : { ...group.team, tasks: group.team.tasks?.map((t) => (t.id === task.id ? task : t)) }
   }
   groups.store.put(next)
   return next
@@ -63,14 +66,16 @@ function settle(groups: BotGroupRuntime, group: BotGroup, task: TeamTask) {
   if (status === 'running') {
     return group
   }
-  if (task.hallStep) {
+  if (task.hallStep || group.team?.pm) {
     let tokens: number | undefined
     try {
       tokens = operationUsage(turn.sessionId, turn.operationId)?.tokens
     } catch {
       tokens = undefined
     }
-    task = { ...task, hallStep: { ...task.hallStep, tokens } }
+    task = !task.hallStep
+      ? { ...task, pmTokens: tokens }
+      : { ...task, hallStep: { ...task.hallStep, tokens } }
   }
   const updated = persist(
     groups,
@@ -130,7 +135,7 @@ async function launch(
   if (!groups.ownsDatabase() || turns.length !== 1) {
     throw new Error('无法预留任务会话')
   }
-  if (task.directive || task.hallStep) {
+  if (task.directive || task.hallStep || group.team?.pm) {
     contexts.set(turns[0].operationId, '[]')
   }
   const dependencies = group.team?.tasks
@@ -169,6 +174,7 @@ async function launch(
         text: [
           `#${task.id} · ${task.title}`,
           task.detail,
+          group.team?.pm ? pmPrompt(group.team, task) : undefined,
           task.hallStep && group.team ? hallPrompt(group.team, task) : undefined,
           task.directive && group.team ? leadPrompt(group.team, task) : undefined,
           task.feedback ? `返工要求（原步骤 #${task.replaces}）\n${task.feedback}` : undefined

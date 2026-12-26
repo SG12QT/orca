@@ -102,7 +102,12 @@ export function rank(u: Squad, score: number) {
     ) / 10
   )
 }
-export function replace(s: State, target: TeamTask, reason: string, auto = false) {
+export function replace(
+  s: ProjectTeam & { tasks: TeamTask[] },
+  target: TeamTask,
+  reason: string,
+  auto = false
+) {
   const ids = new Set([target.id])
   for (const t of s.tasks) {
     if (!t.superseded && t.dependsOn.some((n) => ids.has(n))) {
@@ -125,12 +130,15 @@ export function replace(s: State, target: TeamTask, reason: string, auto = false
       ...t,
       id: s.tasks.length + 1,
       dependsOn: t.dependsOn.map((n) => replacements.get(n) ?? n),
-      hallStep: { ...t.hallStep!, started: undefined, ended: undefined, tokens: undefined },
+      pmTokens: undefined,
+      hallStep: t.hallStep
+        ? { ...t.hallStep, started: undefined, ended: undefined, tokens: undefined }
+        : undefined,
       auditId: createNonSecureContextUuid(),
       messageId: undefined,
       round: (t.round ?? 1) + 1,
       attempt: 1,
-      paused: s.hall.paused,
+      paused: s.hall?.paused ?? s.pm?.paused,
       replaces: t.id,
       superseded: false,
       feedback: target === t ? reason : undefined,

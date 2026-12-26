@@ -1,3 +1,4 @@
+import { pmRun, pmCommand } from './pm-schema'
 import { Hall, hallStep, hallCommand } from './hall-schema'
 import { Office, directive, order } from './leader-schema'
 import * as z from 'zod'
@@ -43,6 +44,9 @@ const flowBody = () => ({
 })
 export const TeamTask = lazyZodSchema(() =>
   TaskDraft.extend({
+    pmIndex: z.number().int().min(0).max(7).optional(),
+    pmWrite: z.boolean().optional(),
+    pmTokens: z.number().nonnegative().optional(),
     hallStep: hallStep.optional(),
     directive: directive.optional(),
     workflowName: z.string().optional(),
@@ -67,6 +71,7 @@ export const TeamTask = lazyZodSchema(() =>
 export type TeamTask = z.infer<typeof TeamTask>
 export const ProjectTeam = lazyZodSchema(() =>
   TeamConfig.extend({
+    pm: pmRun.optional(),
     hall: Hall.optional(),
     office: Office.optional(),
     workflows: z
@@ -79,6 +84,7 @@ export const ProjectTeam = lazyZodSchema(() =>
 export type ProjectTeam = z.infer<typeof ProjectTeam>
 export const TeamAction = lazyZodSchema(() =>
   z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('pm'), input: pmCommand }),
     z.object({ kind: z.literal('hall'), input: hallCommand }),
     z.object({ kind: z.literal('leader'), input: order }),
     z.object({
@@ -129,6 +135,20 @@ export function seatFor(team: TeamConfig | undefined, botId: string): TeamSeat {
 /** Knowledge review cannot inherit a developer's edit instructions or auto approval. */
 export function taskSeat(team: ProjectTeam | undefined, botId: string, taskId?: number): TeamSeat {
   const seat = seatFor(team, botId)
+  if (team?.pm) {
+    const t = team.tasks?.find(
+      (x) => x.id === taskId && x.botId === botId && x.status === 'running' && !x.superseded
+    )
+    if (
+      team.pm.phase === 'working' &&
+      team.pm.writes &&
+      t?.pmWrite &&
+      team.pm.plan.steps[t.pmIndex!]?.write
+    ) {
+      return seat
+    }
+    return { ...seat, approval: 'ask', access: 'review' }
+  }
   if (team?.hall) {
     const task = team.tasks?.find((t) => t.id === taskId && t.botId === botId && !t.superseded)
     const step = task?.hallStep

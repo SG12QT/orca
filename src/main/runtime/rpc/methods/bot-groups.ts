@@ -57,6 +57,15 @@ export const BOT_GROUP_METHODS = [
     params: ProjectResources,
     handler: async (params, context) => {
       assertBotGroupOwner(context)
+      if (params.action === 'pmPlan' || params.action === 'pm') {
+        const local = params.action === 'pmPlan' || !params.workspaceId
+        if (local && context.caller?.kind !== 'desktop') {
+          throw new Error('全局项目经理仅限本机桌面')
+        }
+        return params.action === 'pmPlan'
+          ? (await import('../../../bots/pm-planner')).planLocally(context.runtime, params)
+          : (await import('../../../bots/pm-notebook')).pmNotebook(context.runtime, params)
+      }
       if (
         params.action === 'units' ||
         params.action === 'delivery' ||

@@ -1,3 +1,5 @@
+import { commandPm } from '../../shared/bots/pm-engine'
+import { checkDispatch, busyWriter } from './pm-notebook'
 import { recoverBid } from './hall-recovery'
 import { commandHall } from '../../shared/bots/hall-engine'
 import { invitedStaff } from './organization-unit'
@@ -37,6 +39,21 @@ function applyAction(
     throw new Error('仅项目聊天室支持团队配置')
   }
   const team = group.team ?? { mode: 'discussion', seats: [] }
+  if (action.kind === 'pm' || team.pm) {
+    if (action.kind !== 'pm' || !team.pm) {
+      throw new Error('请从项目经理操作')
+    }
+    const result = commandPm(team, action.input)
+    if (result.pm.phase === 'working' && result.pm.writes && action.input.op !== 'pause') {
+      checkDispatch(groups, group.teamWorkspace.id, result.pm.plan.id, true, group.id)
+    }
+    checkConfig(result, bots)
+    const next = { ...group, revision: group.revision + 1, team: result }
+    groups.store.put(next)
+    groups.changed(group.id)
+    scheduleTeam(groups, group.id)
+    return next
+  }
   if (action.kind === 'hall' || team.hall) {
     if (action.kind !== 'hall' || !team.hall) {
       throw new Error('请从联合会议操作')
@@ -53,10 +70,7 @@ function applyAction(
         .list({ strict: true })
         .some(
           (g) =>
-            g.id !== group.id &&
-            g.teamWorkspace?.id === group.teamWorkspace?.id &&
-            g.team?.hall?.authorized &&
-            (g.team.hall.phase === 'working' || g.team.tasks?.some((x) => x.status === 'running'))
+            g.id !== group.id && g.teamWorkspace?.id === group.teamWorkspace?.id && busyWriter(g)
         )
     ) {
       throw new Error('当前工作区已有联合计划在执行写操作')
