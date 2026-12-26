@@ -1,3 +1,4 @@
+import { useCollaboration, useTeamRequest } from './TeamCollaboration'
 import { useEffect, useState, useRef } from 'react'
 import { ArrowUp, FlaskConical, UsersRound, MessagesSquare } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -44,12 +45,26 @@ export function LeaderDesk({
 }) {
   const [simulation, set] = useState<ProjectTeam>()
   const demo = !!simulation
+  const [trial, trialMode] = useState<ProjectTeam>()
   const [message, type] = useState('')
   const [alert, warn] = useState('')
   const [selected, select] = useState<number>()
   const [history, inspect] = useState('')
   const log = useRef<HTMLDivElement>(null)
   const team = simulation ?? group.team
+  useTeamRequest(group, message, type)
+  const collab = useCollaboration(group, bots, message, !demo && page === 'leader', (preview) => {
+    try {
+      const initial = preview()
+      warn('')
+      inspect('')
+      select(undefined)
+      trialMode(initial)
+      set(initial)
+    } catch (e) {
+      warn(botErrorText(e))
+    }
+  })
   const office = team?.office
   const events = office?.events ?? []
   const runs = events.filter(
@@ -58,7 +73,7 @@ export function LeaderDesk({
       team?.tasks?.some((t) => t.id === e.task && t.directive?.kind === 'brief')
   )
   const run = history || office?.active || runs.at(-1)?.run || ''
-  const leader = (demo ? demoStaff : bots).find((b) => b.id === office?.leader)
+  const leader = (demo && !trial ? demoStaff : bots).find((b) => b.id === office?.leader)
   const visible = ['leader', 'activity', 'artifacts', 'unit'].includes(page)
   useEffect(() => {
     if (
@@ -77,7 +92,10 @@ export function LeaderDesk({
     }
   }, [page, events.length, demo])
   function reset() {
-    type('')
+    if (!trial) {
+      type('')
+    }
+    trialMode(undefined)
     set(undefined)
     warn('')
     select(undefined)
@@ -100,6 +118,7 @@ export function LeaderDesk({
         return
       }
       if (a.op === 'say') {
+        collab.reset()
         type('')
         inspect('')
       }
@@ -129,8 +148,8 @@ export function LeaderDesk({
     }
   }
   function submit() {
-    if (message.trim() && !saving) {
-      void send({ op: 'say', text: message, threadId })
+    if (!trial && message.trim() && !saving && !collab.disabled) {
+      void send({ op: 'say', text: message, threadId, invite: collab.invite })
     }
   }
   return (
@@ -146,8 +165,23 @@ export function LeaderDesk({
           className="flex flex-wrap items-center justify-center gap-2 bg-muted px-3 py-1 text-xs"
         >
           <FlaskConical className="size-4" />
-          模拟演练 · 固定示例，不调用模型、不写入项目
-          <Button size="xs" variant="outline" onClick={startDemo}>
+          {trial
+            ? '协作预演 · 模拟分工与回传，不会派发真实任务'
+            : '模拟演练 · 固定示例，不调用模型、不写入项目'}
+          <Button
+            size="xs"
+            variant="outline"
+            onClick={() => {
+              if (trial) {
+                set(trial)
+                inspect('')
+                select(undefined)
+                navigate('leader')
+              } else {
+                startDemo()
+              }
+            }}
+          >
             重新演练
           </Button>
           <Button size="xs" variant="ghost" onClick={reset}>
@@ -257,11 +291,12 @@ export function LeaderDesk({
                 </div>
               </div>
               <div className="mx-auto w-full max-w-3xl space-y-2 p-4">
+                {collab.controls}
                 <div className="flex items-end gap-2 rounded-2xl border bg-background p-2 shadow-sm">
                   <Textarea
                     aria-label="给负责人发消息"
                     value={message}
-                    disabled={saving}
+                    disabled={saving || !!trial}
                     rows={2}
                     maxLength={2400}
                     onChange={(e) => type(e.target.value)}
@@ -279,7 +314,7 @@ export function LeaderDesk({
                   <Button
                     size="icon"
                     aria-label="发送给负责人"
-                    disabled={saving || !message.trim()}
+                    disabled={saving || !!trial || collab.disabled || !message.trim()}
                     onClick={submit}
                   >
                     <ArrowUp />

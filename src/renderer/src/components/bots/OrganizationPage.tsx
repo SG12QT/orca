@@ -1,3 +1,4 @@
+import { supportsUnit } from '../../../../shared/bots/team-routing'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Plus, RefreshCw } from 'lucide-react'
@@ -41,7 +42,19 @@ export default function OrganizationPage({ target }: { target: readonly [string,
   const pulse = hosts.find((p) => p.id === host)
   const teams =
     pulse?.teams.filter((p) => unit?.id && p.group.team?.office?.unitId === unit.id) ?? []
-  const tasks = teams.flatMap((p) => p.group.team?.tasks ?? []).filter((t) => !t.superseded)
+  const assisting =
+    pulse?.teams.filter(
+      (p) =>
+        p.group.team?.office?.unitId !== unit?.id &&
+        p.group.team?.tasks?.some((t) => supportsUnit(t, unit?.id))
+    ) ?? []
+  const related = [...teams, ...assisting]
+  const tasks = related.flatMap((p) =>
+    (p.group.team?.tasks ?? []).filter(
+      (t) =>
+        !t.superseded && (p.group.team?.office?.unitId === unit?.id || supportsUnit(t, unit?.id))
+    )
+  )
   const refresh = () => {
     notifyDirectory()
     setTick((n) => n + 1)
@@ -286,6 +299,11 @@ export default function OrganizationPage({ target }: { target: readonly [string,
               {['概览', '负责人对话'].includes(page) && !missing && (
                 <div className="space-y-2">
                   <h3 className="font-medium">关联项目</h3>
+                  {!!assisting.length && (
+                    <Button variant="outline" onClick={() => show('工作与负载')}>
+                      查看参与协作的 {assisting.length} 个讨论
+                    </Button>
+                  )}
                   {!teams.length && <p className="text-muted-foreground">暂无关联项目</p>}
                   {teams.map((p) => (
                     <Button
@@ -301,7 +319,7 @@ export default function OrganizationPage({ target }: { target: readonly [string,
               )}
               {page === '工作与负载' && !missing && (
                 <OrganizationWork
-                  teams={teams}
+                  teams={related}
                   unit={unit}
                   bots={bots.filter((b) => b.hostId === host)}
                   refresh={refresh}

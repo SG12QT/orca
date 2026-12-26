@@ -93,7 +93,47 @@ function plan(request: string): Proposal {
         ]
   }
 }
-function answer(t: TeamTask) {
+function answer(t: TeamTask, team: ProjectTeam) {
+  const partners = team.tasks?.find(
+    (x) => x.workflowRunId === t.workflowRunId && x.directive?.kind === 'brief'
+  )?.directive?.partners
+  if (partners?.length) {
+    if (t.directive?.kind === 'brief') {
+      const worker = team.seats.findIndex(
+        (s) => s.botId !== team.office?.leader && s.access !== 'discussion'
+      )
+      return JSON.stringify({
+        reply: `建议由主组先分析，再邀请${partners
+          .map((p) => p.name)
+          .join('、')}分别复核，最后由我汇总。`,
+        steps: [
+          {
+            title: '主组分析',
+            member: worker + 1,
+            detail: '明确目标、现状与验收标准，整理待复核项。',
+            topic: '方案',
+            review: false,
+            after: []
+          },
+          ...partners.map((p, i) => ({
+            title: `${p.name}复核`,
+            member: team.seats.length + i + 1,
+            after: [1],
+            detail: p.area,
+            review: false,
+            topic: '专业复核'
+          }))
+        ]
+      })
+    }
+    if (t.directive?.kind === 'report') {
+      return `协作预演完成，已汇总${partners.map((p) => p.name).join('、')}的模拟意见。没有实际执行或验证项目。`
+    }
+    if (t.directive?.partner) {
+      return `模拟回传 · ${t.directive.partner.name} 已复核主组方案，并列出需要真实验证的条件。`
+    }
+    return '模拟主组分析完成，已提交协作复核。'
+  }
   if (t.directive?.kind === 'brief') {
     return JSON.stringify(plan(t.directive.ownerText ?? ''))
   }
@@ -125,7 +165,7 @@ export function advanceDemo(team: ProjectTeam) {
     if (t.status !== 'running') {
       continue
     }
-    const result = answer(t),
+    const result = answer(t, team),
       raw = `${result}\nTEAM_DONE`
     const verdict = taskVerdict({ reply: raw, outcome: 'success' }, false)
     s = transitionTeam(

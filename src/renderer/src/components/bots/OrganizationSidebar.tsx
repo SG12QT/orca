@@ -1,3 +1,4 @@
+import { supportsUnit } from '../../../../shared/bots/team-routing'
 import { useTranslate } from '@/i18n/use-translate'
 import { useState } from 'react'
 import { ChevronRight, FolderMinus, Network, UsersRound, Plus } from 'lucide-react'
@@ -64,10 +65,17 @@ export function OrganizationSidebar({
         units.map(({ u, host }) => {
           const leader = staff.find((b) => b.hostId === host && b.id === u.leader)
           const rooms = groups.filter(
-            (g) => g.hostId === host && u.id && g.team?.office?.unitId === u.id
+            (g) =>
+              g.hostId === host &&
+              u.id &&
+              (g.team?.office?.unitId === u.id || g.team?.tasks?.some((t) => supportsUnit(t, u.id)))
           )
           const running = rooms
-            .flatMap((g) => g.team?.tasks ?? [])
+            .flatMap((g) =>
+              (g.team?.tasks ?? []).filter(
+                (t) => g.team?.office?.unitId === u.id || supportsUnit(t, u.id)
+              )
+            )
             .filter((t) => t.status === 'running' && !t.superseded)
           return (
             <Button

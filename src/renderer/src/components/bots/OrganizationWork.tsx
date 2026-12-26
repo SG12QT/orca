@@ -1,3 +1,4 @@
+import { supportsUnit, taskRole } from '../../../../shared/bots/team-routing'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { callBotGroupRpc } from '@/lib/bot-group-rpc'
@@ -25,7 +26,12 @@ export function OrganizationWork({
   const [error, tell] = useState('')
   const [filter, choose] = useState('全部')
   const tasks = teams.flatMap((p) =>
-    (p.group.team?.tasks ?? []).filter((t) => !t.superseded).map((t) => ({ t, p }))
+    (p.group.team?.tasks ?? [])
+      .filter(
+        (t) =>
+          !t.superseded && (p.group.team?.office?.unitId === unit.id || supportsUnit(t, unit.id))
+      )
+      .map((t) => ({ t, p }))
   )
   const counts = unit.positions.map((pos) => {
     const jobs = tasks.filter(({ t }) =>
@@ -92,6 +98,7 @@ export function OrganizationWork({
       {teams.map((p) => {
         const g = p.group
         const office = g.team?.office
+        const guest = office?.unitId !== unit.id
         const matches = tasks.filter(
           (row) => row.p === p && (filter === '全部' || taskLabel(row.t) === filter)
         )
@@ -107,6 +114,7 @@ export function OrganizationWork({
                 onClick={() => openCreatedBotGroup(g)}
               >
                 <span className="truncate">
+                  {guest ? '协作 · ' : ''}
                   {project(p)} · {g.name}
                 </span>
               </Button>
@@ -114,7 +122,7 @@ export function OrganizationWork({
                 {office?.paused ? '已暂停' : office?.active ? '处理中' : '空闲'} · 并行上限{' '}
                 {g.team?.parallelism ?? 1}
               </span>
-              {office?.active && (
+              {!guest && office?.active && (
                 <Button
                   variant="outline"
                   size="xs"
@@ -129,7 +137,9 @@ export function OrganizationWork({
             {matches.map(({ t }, i) => (
               <div key={i} className="flex items-center gap-3 text-xs">
                 <span className="text-muted-foreground">{taskLabel(t)}</span>
-                <span>{g.team?.seats.find((s) => s.botId === t.botId)?.role}</span>
+                <span>
+                  {taskRole(t, g.team?.seats.find((s) => s.botId === t.botId)?.role ?? '成员')}
+                </span>
                 <span className="truncate">{t.title}</span>
               </div>
             ))}

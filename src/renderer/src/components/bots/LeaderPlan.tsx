@@ -1,3 +1,4 @@
+import { taskRole } from '../../../../shared/bots/team-routing'
 import { useState } from 'react'
 import { CheckCircle2, Circle, Loader2, FileCheck2, Pause, Play } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -83,7 +84,9 @@ export function LeaderPlan({
                 </span>
               )}
             </details>
-            <span className="text-xs text-muted-foreground">{seatFor(team, t.botId).role}</span>
+            <span className="text-xs text-muted-foreground">
+              {taskRole(t, seatFor(team, t.botId).role)}
+            </span>
             {t.directive?.kind === 'step' &&
               !t.replaces &&
               ['waiting', 'draft', 'running'].includes(t.status) && (
@@ -111,6 +114,8 @@ export function LeaderPlan({
           <Button
             size="sm"
             disabled={busy}
+            variant="outline"
+            className="border-primary/40 font-medium"
             onClick={() => send({ op: 'control', command: 'start' })}
           >
             {demo ? '开始模拟执行' : '确认计划并执行'}

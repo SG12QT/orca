@@ -1,3 +1,4 @@
+import { Recommend, rememberRequest } from './TeamCollaboration'
 import { useState, useEffect, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { callBotRpc, type BotOnHost } from '@/lib/bot-hosts'
@@ -38,6 +39,7 @@ export function TeamUnitList({
   const [execute, allow] = useState(false)
   const [warning, warn] = useState('')
   const lock = useRef(false)
+  const [request, describe] = useState('')
   useEffect(() => {
     if (!enabled) {
       return
@@ -79,7 +81,9 @@ export function TeamUnitList({
       )
       if (current) {
         onClose()
-        openCreatedBotGroup(stampBotGroupHost(unitHost, current))
+        const resolved = stampBotGroupHost(unitHost, current)
+        rememberRequest(resolved, request)
+        openCreatedBotGroup(resolved)
         return
       }
       const fresh = await callBotRpc<Library>(host, 'bots.project.resources', { action: 'units' })
@@ -133,6 +137,7 @@ export function TeamUnitList({
       }
       await refreshBotHostGroups(unitHost).catch(() => undefined)
       onClose()
+      rememberRequest(group, request)
       openCreatedBotGroup(group)
     } catch (e) {
       setError(botErrorText(e))
@@ -152,6 +157,16 @@ export function TeamUnitList({
   return (
     <div className="space-y-2">
       <div className="space-y-2 rounded-lg border bg-muted/30 p-3 text-xs">
+        <Recommend
+          units={lib.units}
+          request={request}
+          change={describe}
+          disabled={saving}
+          choose={(u) => {
+            pick(keyOf(u))
+            allow(false)
+          }}
+        />
         <div className="flex flex-wrap items-center gap-2">
           选择已有团队
           {lib.units.map((u) => (

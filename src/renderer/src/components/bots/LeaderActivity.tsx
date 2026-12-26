@@ -1,3 +1,4 @@
+import { taskRole } from '../../../../shared/bots/team-routing'
 import { useState, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -167,7 +168,7 @@ export function Artifacts(p: Props) {
               {t.title} · V{t.directive!.version}
             </p>
             <span className="text-xs text-muted-foreground">
-              {seatFor(p.team, t.botId).role} · {taskLabel(t)}
+              {taskRole(t, seatFor(p.team, t.botId).role)} · {taskLabel(t)}
             </span>
           </button>
         ))}
@@ -244,7 +245,7 @@ export function LeaderActivity(p: Props) {
                   <p className="my-2 whitespace-pre-wrap">{e.text}</p>
                   <p className="mb-2 text-xs">
                     {t.dependsOn.map((n) => `#${n}`).join('、') || '负责人'} →{' '}
-                    {seatFor(team, t.botId).role}
+                    {taskRole(t, seatFor(team, t.botId).role)}
                   </p>
                   <Output task={t} group={p.group} demo={p.demo} />
                 </details>
